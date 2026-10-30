@@ -7,8 +7,10 @@
         Width="530"
         AllowsTransparency="True"
         Background="Transparent"
+        FontFamily="{DynamicResource MaterialDesignFont}"
         ResizeMode="NoResize"
         SizeToContent="Height"
+        TextElement.Foreground="{DynamicResource MaterialDesignBody}"
         WindowStyle="None"
         mc:Ignorable="d">
 

@@ -749,8 +749,7 @@ namespace Lyrixound.Views
                 return;
 
             var hasLyrics = viewModel?.Track.Lyrics?.Text?.Length > 0;
-            var searching = viewModel is { SearchInProgress: true } or { RecognizeInProgress: true };
-            var hideEmptyBackground = !engaged && !searching && hasLyrics != true;
+            var hideEmptyBackground = !engaged && hasLyrics != true;
             ContentRoot.Background.Opacity = hideEmptyBackground
                 ? 0
                 : engaged
