@@ -497,6 +497,8 @@ namespace Lyrixound.Views
                 MinimizeWindow();
         }
 
+        public void ActivateFromAnotherInstance() => ShowAndActivate();
+
         private void ShowAndActivate()
         {
             _userHidden = false;

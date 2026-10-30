@@ -20,6 +20,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -43,6 +44,10 @@ namespace Lyrixound
 
         private readonly ILogger _logger = LogManager.GetCurrentClassLogger();
         private readonly string _dataFolder;
+        private readonly Mutex _instanceMutex;
+        private readonly EventWaitHandle _activateEvent;
+        private readonly bool _ownsInstance;
+        private volatile bool _shuttingDown;
 
         private static readonly AssemblyName _assemblyName = Assembly.GetExecutingAssembly().GetName();
         public static string AppName { get; } = _assemblyName.Name;
@@ -57,6 +62,77 @@ namespace Lyrixound
             Directory.CreateDirectory(_dataFolder);
 #endif
             _logger.Info($"Start {AppNameWithVersion}. Data folder={_dataFolder}");
+
+            _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{AppName}.Activate");
+            _instanceMutex = new Mutex(false, $@"Local\{AppName}");
+            try
+            {
+                _ownsInstance = _instanceMutex.WaitOne(0);
+            }
+            catch (AbandonedMutexException)
+            {
+                _ownsInstance = true;
+            }
+        }
+
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            if (!_ownsInstance)
+            {
+                _logger.Info("Another instance is already running");
+                _activateEvent.Set();
+                Shutdown();
+                return;
+            }
+
+            var activationThread = new Thread(WaitForActivation)
+            {
+                IsBackground = true,
+                Name = "Lyrixound activation"
+            };
+            activationThread.Start();
+            base.OnStartup(e);
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            _shuttingDown = true;
+            if (_ownsInstance)
+            {
+                _activateEvent.Set();
+                _activateEvent.Dispose();
+                _instanceMutex.ReleaseMutex();
+            }
+            else
+            {
+                _activateEvent.Dispose();
+            }
+
+            _instanceMutex.Dispose();
+            base.OnExit(e);
+        }
+
+        private void WaitForActivation()
+        {
+            try
+            {
+                while (_activateEvent.WaitOne())
+                {
+                    if (_shuttingDown)
+                        return;
+
+                    Dispatcher.BeginInvoke(ActivateRunningInstance);
+                }
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        private void ActivateRunningInstance()
+        {
+            if (MainWindow is Views.MainWindow main)
+                main.ActivateFromAnotherInstance();
         }
 
         protected override void RegisterTypes(IContainerRegistry containerRegistry)
