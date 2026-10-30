@@ -109,7 +109,7 @@
                         <TextBlock VerticalAlignment="Center" Text="Dark mode"/>
                         <TextBlock Margin="4,0,0,0"
                                    VerticalAlignment="Center"
-                                   Text="💎"
+                                   Text="💠"
                                    Visibility="{Binding IsPro, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
                     </StackPanel>
                 </CheckBox>
@@ -120,7 +120,7 @@
                         <TextBlock VerticalAlignment="Center" Text="Click through"/>
                         <TextBlock Margin="4,0,0,0"
                                    VerticalAlignment="Center"
-                                   Text="💎"
+                                   Text="💠"
                                    Visibility="{Binding IsPro, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
                     </StackPanel>
                 </CheckBox>
@@ -180,7 +180,7 @@
                         Padding="12,6"
                         HorizontalAlignment="Left"
                         Command="{Binding UnlockProCommand}"
-                        Content="Get Lyrixound Pro 💎"
+                        Content="Get Lyrixound Pro 💠"
                         Style="{StaticResource MaterialDesignRaisedButton}"
                         Visibility="{Binding IsPro, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
                 <TextBlock Margin="0,8,0,8"

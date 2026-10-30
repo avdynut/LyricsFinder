@@ -170,12 +170,12 @@ namespace Lyrixound.Views
 
             if (ClickThroughMenuItem != null)
             {
-                ClickThroughMenuItem.Header = isPro ? "Click Through" : "Click Through 💎";
+                ClickThroughMenuItem.Header = isPro ? "Click Through" : "Click Through 💠";
             }
 
             if (TranslationMenuItem != null)
             {
-                TranslationMenuItem.Header = isPro ? "Lyrics Translation" : "Lyrics Translation 💎";
+                TranslationMenuItem.Header = isPro ? "Lyrics Translation" : "Lyrics Translation 💠";
             }
 
             ApplySavedClickThrough();
@@ -293,7 +293,7 @@ namespace Lyrixound.Views
             };
             ThemeButton.ToolTip = isDark
                 ? "Light mode"
-                : _licenseService.IsPro ? "Dark mode" : "Dark mode 💎";
+                : _licenseService.IsPro ? "Dark mode" : "Dark mode 💠";
         }
 
         protected override void OnSourceInitialized(EventArgs e)

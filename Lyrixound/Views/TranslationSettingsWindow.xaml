@@ -21,7 +21,7 @@
                        Text="Show translation"/>
             <TextBlock Margin="6,0,0,0"
                        VerticalAlignment="Center"
-                       Text="💎"
+                       Text="💠"
                        Visibility="{Binding ShowTranslationProBadge, Converter={StaticResource BooleanToVisibilityConverter}}"/>
         </StackPanel>
         <ComboBox Margin="0,6,0,0"
