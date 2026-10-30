@@ -104,15 +104,8 @@
                           Content="Run at startup"
                           IsChecked="{Binding RunAtStartup}"/>
                 <CheckBox Margin="0,4,0,0"
-                          IsChecked="{Binding IsDarkTheme}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock VerticalAlignment="Center" Text="Dark mode"/>
-                        <TextBlock Margin="4,0,0,0"
-                                   VerticalAlignment="Center"
-                                   Text="💠"
-                                   Visibility="{Binding IsPro, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
-                    </StackPanel>
-                </CheckBox>
+                          Content="Dark mode"
+                          IsChecked="{Binding IsDarkTheme}"/>
                 <CheckBox Margin="0,4,0,0"
                           IsChecked="{Binding IsClickThrough}"
                           ToolTip="Let clicks pass through the lyrics overlay while it is in the background">
@@ -166,7 +159,7 @@
                 <TextBlock Margin="0,8,0,16"
                            FontSize="12"
                            Foreground="{DynamicResource MaterialDesignBodyLight}"
-                           Text="Purchase Pro to get Dark mode, click-through, Pro lyrics styles, and line-by-line translation. More exclusive Pro features will be added in future updates. The main features remain free."
+                           Text="Purchase Pro to get click-through, Pro lyrics styles, and line-by-line translation. More exclusive Pro features will be added in future updates. The main features remain free."
                            TextWrapping="Wrap"
                            Visibility="{Binding IsPro, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
                 <TextBlock Margin="0,8,0,16"

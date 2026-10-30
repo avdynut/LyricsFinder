@@ -63,18 +63,10 @@ namespace Lyrixound.ViewModels
             get => _themeService.IsDarkThemeActive;
             set
             {
-                if (value && !_licenseService.IsPro)
-                {
-                    ShowPaywall();
-                    RaisePropertyChanged();
+                if (value == IsDarkTheme)
                     return;
-                }
 
-                if (_licenseService.IsPro)
-                {
-                    _themeService.SetDarkTheme(value);
-                }
-
+                _themeService.SetDarkTheme(value);
                 RaisePropertyChanged();
             }
         }

@@ -12,20 +12,17 @@ public class ThemeService
     private static readonly Color DarkPrimary = Color.FromRgb(0xB3, 0x88, 0xFF);
 
     private readonly Settings _settings;
-    private readonly ILicenseService _licenseService;
     private bool? _appliedDark;
 
-    public ThemeService(Settings settings, ILicenseService licenseService)
+    public ThemeService(Settings settings)
     {
         _settings = settings;
-        _licenseService = licenseService;
-        _licenseService.EntitlementChanged += (_, _) => Apply();
         Apply();
     }
 
     public event EventHandler ThemeChanged;
 
-    public bool IsDarkThemeActive => _licenseService.IsPro && _settings.IsDarkTheme;
+    public bool IsDarkThemeActive => _settings.IsDarkTheme;
 
     public void SetDarkTheme(bool isDark)
     {

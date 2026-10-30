@@ -301,9 +301,7 @@ namespace Lyrixound.Views
             {
                 Kind = isDark ? PackIconKind.WhiteBalanceSunny : PackIconKind.WeatherNight
             };
-            ThemeButton.ToolTip = isDark
-                ? "Light mode"
-                : _licenseService.IsPro ? "Dark mode" : "Dark mode 💠";
+            ThemeButton.ToolTip = isDark ? "Light mode" : "Dark mode";
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -1053,13 +1051,6 @@ namespace Lyrixound.Views
 
         private void OnThemeButtonClick(object sender, RoutedEventArgs e)
         {
-            if (!_licenseService.IsPro)
-            {
-                PaywallWindow.Show(this, _licenseService, _licenseAnalytics, "theme");
-                ApplyProUi();
-                return;
-            }
-
             _themeService.ToggleDarkTheme();
         }
 

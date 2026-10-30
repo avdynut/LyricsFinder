@@ -225,7 +225,7 @@
                                 Padding="0"
                                 Click="OnThemeButtonClick"
                                 Style="{StaticResource MaterialDesignIconButton}"
-                                ToolTip="Dark mode 💠">
+                                ToolTip="Dark mode">
                             <md:PackIcon Width="18"
                                          Height="18"
                                          Kind="WeatherNight"/>
