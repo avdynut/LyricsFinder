@@ -1,20 +1,32 @@
 ﻿using LyricsFinder.Core;
 using LyricsFinder.Core.LyricTypes;
+using Lyrixound.Configuration;
+using Lyrixound.Services;
+using NLog;
 using Prism.Mvvm;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 
 namespace Lyrixound.ViewModels
 {
     public class TrackViewModel : BindableBase
     {
+        private readonly Logger _logger = LogManager.GetCurrentClassLogger();
         private readonly Track _track;
         private readonly LyricsSettingsViewModel _lyricsSettings;
+        private readonly ILyricTranslationService _translations;
         private ObservableCollection<LyricLineViewModel> _lyricLines;
         private LyricLineViewModel _currentLine;
         private bool _hasSyncedLyrics;
+        private bool _useLineList;
         private TimeSpan _currentPosition;
+        private CancellationTokenSource _translationCts;
 
         public string Artist
         {
@@ -43,7 +55,7 @@ namespace Lyrixound.ViewModels
             {
                 _track.Lyrics = value;
                 RaisePropertyChanged();
-                Application.Current.Dispatcher.BeginInvoke(UpdateLyricLines);
+                Application.Current.Dispatcher.BeginInvoke(() => UpdateLyricLines());
             }
         }
 
@@ -57,6 +69,12 @@ namespace Lyrixound.ViewModels
         {
             get => _hasSyncedLyrics;
             private set => SetProperty(ref _hasSyncedLyrics, value);
+        }
+
+        public bool UseLineList
+        {
+            get => _useLineList;
+            private set => SetProperty(ref _useLineList, value);
         }
 
         public TimeSpan CurrentPosition
@@ -77,35 +95,121 @@ namespace Lyrixound.ViewModels
             private set => SetProperty(ref _currentLine, value);
         }
 
-        public TrackViewModel(Track track, LyricsSettingsViewModel lyricsSettings)
+        public TrackViewModel(Track track, LyricsSettingsViewModel lyricsSettings, ILyricTranslationService translations)
         {
             _track = track;
             _lyricsSettings = lyricsSettings;
+            _translations = translations;
             LyricLines = new ObservableCollection<LyricLineViewModel>();
+            _lyricsSettings.PropertyChanged += OnLyricsSettingsChanged;
         }
 
-        private void UpdateLyricLines()
+        public void ApplyLyrics(ILyric lyrics, string musixmatchCommonTrackId, string musixmatchTrackId)
+        {
+            _track.MusixmatchCommonTrackId = musixmatchCommonTrackId;
+            _track.MusixmatchTrackId = musixmatchTrackId;
+            Lyrics = lyrics;
+        }
+
+        private void OnLyricsSettingsChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(LyricsSettingsViewModel.ShowTranslationLayout))
+                UpdateLyricLines(resetPosition: false);
+            else if (e.PropertyName == nameof(LyricsSettingsViewModel.TranslationLanguage))
+                RequestTranslations();
+        }
+
+        private void UpdateLyricLines(bool resetPosition = true)
         {
             LyricLines.Clear();
             CurrentLine = null;
-            _currentPosition = TimeSpan.Zero;
+            if (resetPosition)
+                _currentPosition = TimeSpan.Zero;
 
             if (Lyrics is SyncedLyric syncedLyric && syncedLyric.Type == SyncedLyricType.Lrc)
             {
                 HasSyncedLyrics = true;
-                var parsedLines = LrcParser.Parse(syncedLyric.Text);
-
-                foreach (var line in parsedLines)
-                {
+                foreach (var line in LrcParser.Parse(syncedLyric.Text))
                     LyricLines.Add(new LyricLineViewModel(line.Timestamp, line.Text));
-                }
+            }
+            else if (_lyricsSettings.ShowTranslationLayout && !string.IsNullOrEmpty(Lyrics?.Text))
+            {
+                HasSyncedLyrics = false;
+                foreach (var line in LyricText.SplitLines(Lyrics.Text))
+                    LyricLines.Add(new LyricLineViewModel(TimeSpan.Zero, line));
             }
             else
             {
                 HasSyncedLyrics = false;
             }
 
+            UseLineList = LyricLines.Count > 0;
             UpdateCurrentLine();
+            RequestTranslations();
+        }
+
+        private void RequestTranslations()
+        {
+            _translationCts?.Cancel();
+
+            foreach (var line in LyricLines)
+                line.Translation = null;
+
+            if (!_lyricsSettings.ShowTranslationLayout || LyricLines.Count == 0 || _translations == null)
+                return;
+
+            var cts = new CancellationTokenSource();
+            _translationCts = cts;
+            var lines = LyricLines.Select(line => line.Text).ToArray();
+            var synced = HasSyncedLyrics;
+            var language = _lyricsSettings.TranslationLanguage;
+            var commonTrackId = _track.MusixmatchCommonTrackId;
+            var trackId = _track.MusixmatchTrackId;
+            _ = LoadTranslationsAsync(lines, synced, language, commonTrackId, trackId, cts.Token);
+        }
+
+        private async Task LoadTranslationsAsync(
+            IReadOnlyList<string> lines,
+            bool synced,
+            string language,
+            string commonTrackId,
+            string trackId,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                var translated = await _translations.TranslateAsync(
+                    commonTrackId,
+                    trackId,
+                    synced,
+                    lines,
+                    language,
+                    cancellationToken).ConfigureAwait(false);
+
+                if (cancellationToken.IsCancellationRequested)
+                    return;
+
+                var dispatcher = Application.Current?.Dispatcher;
+                if (dispatcher == null)
+                    return;
+
+                await dispatcher.InvokeAsync(() =>
+                {
+                    if (cancellationToken.IsCancellationRequested)
+                        return;
+
+                    var count = Math.Min(LyricLines.Count, translated?.Count ?? 0);
+                    for (var i = 0; i < count; i++)
+                        LyricLines[i].Translation = translated[i];
+                });
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                _logger.Debug(ex, "Could not load lyric translations");
+            }
         }
 
         private void UpdateCurrentLine()

@@ -118,13 +118,14 @@ namespace Lyrixound.ViewModels
             CyclicalSmtcWatcher musicWatcher,
             MultiTrackInfoProvider trackInfoProvider,
             DirectoriesProviderSettings directoriesSettings,
-            LyricsSettingsViewModel lyricsSettings)
+            LyricsSettingsViewModel lyricsSettings,
+            ILyricTranslationService translations)
         {
             _musicWatcher = musicWatcher;
             _trackInfoProvider = trackInfoProvider;
             _directoriesSettings = directoriesSettings;
             LyricsSettings = lyricsSettings;
-            Track = new TrackViewModel(new Track(), lyricsSettings);
+            Track = new TrackViewModel(new Track(), lyricsSettings, translations);
             _audioRecognitionService = new AudioRecognitionService();
 
             _musicWatcher.TrackChanged += OnWatcherTrackChanged;
@@ -188,7 +189,10 @@ namespace Lyrixound.ViewModels
                 trackInfo = new TrackInfo { Artist = Track.Artist, Title = Track.Title };
                 var foundTrack = await _trackInfoProvider.FindTrackAsync(trackInfo);
 
-                Track.Lyrics = foundTrack?.Lyrics;
+                Track.ApplyLyrics(
+                    foundTrack?.Lyrics,
+                    foundTrack?.MusixmatchCommonTrackId,
+                    foundTrack?.MusixmatchTrackId);
                 SetLyricsIdentity(foundTrack);
                 if (Track.Lyrics?.Text?.Length > 0)
                 {
@@ -275,7 +279,7 @@ namespace Lyrixound.ViewModels
                 ApplyCleanedTrackInfo(track.Artist, track.Title);
                 RememberPlayingTrack();
                 SetShowPlayingThumbnail(true);
-                Track.Lyrics = track.Lyrics;
+                Track.ApplyLyrics(track.Lyrics, null, null);
                 SetLyricsIdentity(null);
                 LoadThumbnail(track.Thumbnail);
 

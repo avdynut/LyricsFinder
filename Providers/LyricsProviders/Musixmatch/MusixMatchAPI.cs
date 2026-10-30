@@ -104,7 +104,7 @@ public static class MusixmatchAPI
                || string.IsNullOrEmpty(hint);
     }
 
-    public static async Task<JsonDocument> MakeRequestAsync(string endpointQuery)
+    private static async Task<JsonDocument> MakeRequestAsync(string endpointQuery)
     {
         var doc = await FetchJsonAsync(endpointQuery, appendUserToken: true);
         if (!IsTokenRenewRequired(doc))
@@ -127,16 +127,6 @@ public static class MusixmatchAPI
     public static async Task<JsonDocument> SearchTracksAsync(string query, int page = 1)
     {
         string url = $"track.search?app_id={AppId}&format=json&q={WebUtility.UrlEncode(query)}&f_has_lyrics=true&page_size=5&page={page}";
-        return await MakeRequestAsync(url);
-    }
-
-    public static async Task<JsonDocument> GetTrackAsync(string trackId = null, string trackIsrc = null)
-    {
-        if (trackId == null && trackIsrc == null)
-            throw new ArgumentException("Either trackId or trackIsrc must be provided.");
-
-        string param = trackId != null ? $"track_id={trackId}" : $"track_isrc={trackIsrc}";
-        string url = $"track.get?app_id={AppId}&format=json&{param}";
         return await MakeRequestAsync(url);
     }
 
@@ -174,79 +164,46 @@ public static class MusixmatchAPI
         return await MakeRequestAsync(url.ToString());
     }
 
-    public static async Task<JsonDocument> SearchArtistAsync(string query, int page = 1)
-    {
-        string url = $"artist.search?app_id={AppId}&format=json&q_artist={WebUtility.UrlEncode(query)}&page_size=5&page={page}";
-        return await MakeRequestAsync(url);
-    }
-
-    public static async Task<JsonDocument> GetArtistAsync(string artistId)
-    {
-        string url = $"artist.get?app_id={AppId}&format=json&artist_id={artistId}";
-        return await MakeRequestAsync(url);
-    }
-
-    public static async Task<JsonDocument> GetArtistChartAsync(string country = "US", int page = 1)
-    {
-        string url = $"chart.artists.get?app_id={AppId}&format=json&page_size=5&country={country}&page={page}";
-        return await MakeRequestAsync(url);
-    }
-
-    public static async Task<JsonDocument> GetTrackChartAsync(string country = "US", int page = 1)
-    {
-        string url = $"chart.tracks.get?app_id={AppId}&format=json&page_size=5&country={country}&page={page}";
-        return await MakeRequestAsync(url);
-    }
-
-    public static async Task<JsonDocument> GetArtistAlbumsAsync(string artistId, int page = 1)
-    {
-        string url = $"artist.albums.get?app_id={AppId}&format=json&artist_id={artistId}&page_size=5&page={page}";
-        return await MakeRequestAsync(url);
-    }
-
-    public static async Task<JsonDocument> GetAlbumAsync(string albumId)
-    {
-        string url = $"album.get?app_id={AppId}&format=json&album_id={albumId}";
-        return await MakeRequestAsync(url);
-    }
-
-    public static async Task<JsonDocument> GetAlbumTracksAsync(string albumId, int page = 1)
-    {
-        string url = $"album.tracks.get?app_id={AppId}&format=json&album_id={albumId}&page_size=5&page={page}";
-        return await MakeRequestAsync(url);
-    }
-
-    public static async Task<JsonDocument> GetTrackLyricsTranslationAsync(string trackId, string selectedLanguage)
-    {
-        string url = $"crowd.track.translations.get?app_id={AppId}&format=json&track_id={trackId}&selected_language={selectedLanguage}";
-        return await MakeRequestAsync(url);
-    }
-
-    public static async Task<JsonDocument> GetTrackRichsyncAsync(
+    public static Task<JsonDocument> GetTrackLyricsTranslationAsync(
+        string selectedLanguage,
         string commontrackId = null,
-        string trackId = null,
-        string trackIsrc = null,
-        string fRichsyncLength = null,
-        string fRichsyncLengthMaxDeviation = null)
+        string trackId = null)
     {
-        var url = new StringBuilder($"track.richsync.get?app_id={AppId}&format=json");
+        return GetTranslationAsync("track.lyrics.translation.get", selectedLanguage, commontrackId, trackId, subtitleFormatLrc: false);
+    }
+
+    public static Task<JsonDocument> GetTrackSubtitleTranslationAsync(
+        string selectedLanguage,
+        string commontrackId = null,
+        string trackId = null)
+    {
+        return GetTranslationAsync("track.subtitle.translation.get", selectedLanguage, commontrackId, trackId, subtitleFormatLrc: true);
+    }
+
+    public static async Task<JsonDocument> GetTrackRichsyncAsync(string commontrackId)
+    {
+        var url = $"track.richsync.get?app_id={AppId}&format=json&commontrack_id={commontrackId}";
+        return await MakeRequestAsync(url);
+    }
+
+    private static async Task<JsonDocument> GetTranslationAsync(
+        string endpoint,
+        string selectedLanguage,
+        string commontrackId,
+        string trackId,
+        bool subtitleFormatLrc)
+    {
+        if (commontrackId == null && trackId == null)
+            throw new ArgumentException("Either commontrackId or trackId must be provided.");
+
+        var url = new StringBuilder($"{endpoint}?app_id={AppId}&format=json&selected_language={WebUtility.UrlEncode(selectedLanguage)}");
+        if (subtitleFormatLrc)
+            url.Append("&subtitle_format=lrc");
         if (!string.IsNullOrEmpty(commontrackId))
             url.Append($"&commontrack_id={commontrackId}");
         if (!string.IsNullOrEmpty(trackId))
             url.Append($"&track_id={trackId}");
-        if (!string.IsNullOrEmpty(trackIsrc))
-            url.Append($"&track_isrc={trackIsrc}");
-        if (!string.IsNullOrEmpty(fRichsyncLength))
-            url.Append($"&f_richsync_length={fRichsyncLength}");
-        if (!string.IsNullOrEmpty(fRichsyncLengthMaxDeviation))
-            url.Append($"&f_richsync_length_max_deviation={fRichsyncLengthMaxDeviation}");
 
         return await MakeRequestAsync(url.ToString());
-    }
-
-    public static async Task<JsonDocument> MatchLyrics(string artist, string title)
-    {
-        string url = $"matcher.lyrics.get?app_id={AppId}&format=json&q_track={WebUtility.UrlEncode(title)}&q_artist={WebUtility.UrlEncode(artist)}";
-        return await MakeRequestAsync(url);
     }
 }

@@ -35,6 +35,10 @@
                     <MenuItem Padding="10,0,10,0"
                               Click="OnLyricsSettingsButtonClick"
                               Header="Lyrics Appearance"/>
+                    <MenuItem Name="TranslationMenuItem"
+                              Padding="10,0,10,0"
+                              Click="OnTranslationSettingsButtonClick"
+                              Header="Lyrics Translation"/>
                     <Separator/>
                     <MenuItem Padding="10,0,10,0"
                               Command="{Binding OpenWebsiteCommand}"
@@ -423,6 +427,29 @@
                                          Height="20"
                                          Kind="FormatSize"/>
                         </Button>
+                        <Button Name="TranslationSettingsButton"
+                                Width="36"
+                                Height="36"
+                                Margin="4,0"
+                                Padding="0"
+                                Click="OnTranslationSettingsButtonClick"
+                                ToolTip="Lyrics Translation">
+                            <Button.Style>
+                                <Style BasedOn="{StaticResource MaterialDesignIconButton}" TargetType="Button">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Track.Lyrics.Text, FallbackValue={x:Null}}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Track.Lyrics.Text, FallbackValue={x:Null}}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <md:PackIcon Width="20"
+                                         Height="20"
+                                         Kind="Translate"/>
+                        </Button>
                     </StackPanel>
                 </Grid>
 
@@ -454,7 +481,7 @@
                              SelectionMode="Single"
                              SizeChanged="OnSyncedLyricsListSizeChanged"
                              VirtualizingPanel.ScrollUnit="Pixel"
-                             Visibility="{Binding Track.HasSyncedLyrics, Converter={StaticResource BooleanToVisibilityConverter}}">
+                             Visibility="{Binding Track.UseLineList, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <ListBox.Resources>
                             <Style BasedOn="{StaticResource LyricsScrollBar}" TargetType="ScrollBar"/>
                         </ListBox.Resources>
@@ -499,6 +526,9 @@
                                                 <DataTrigger Binding="{Binding DataContext.LyricsSettings.TextAlignment, RelativeSource={RelativeSource AncestorType=Window}}" Value="{x:Static TextAlignment.Right}">
                                                     <Setter Property="HorizontalAlignment" Value="Right"/>
                                                 </DataTrigger>
+                                                <DataTrigger Binding="{Binding Text}" Value="">
+                                                    <Setter Property="Padding" Value="16,2"/>
+                                                </DataTrigger>
                                                 <DataTrigger Binding="{Binding IsActive}" Value="True">
                                                     <Setter Property="Background">
                                                         <Setter.Value>
@@ -509,34 +539,62 @@
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <TextBlock Name="LyricLine"
-                                               FontFamily="{Binding DataContext.LyricsSettings.FontFamily, RelativeSource={RelativeSource AncestorType=Window}}"
-                                               FontSize="{Binding DataContext.LyricsSettings.FontSize, RelativeSource={RelativeSource AncestorType=Window}}"
-                                               FontStyle="{Binding DataContext.LyricsSettings.FontStyle, RelativeSource={RelativeSource AncestorType=Window}}"
-                                               FontWeight="{Binding DataContext.LyricsSettings.FontWeight, RelativeSource={RelativeSource AncestorType=Window}}"
-                                               Text="{Binding Text}"
-                                               TextAlignment="{Binding DataContext.LyricsSettings.TextAlignment, RelativeSource={RelativeSource AncestorType=Window}}"
-                                               TextWrapping="Wrap">
-                                        <TextBlock.Foreground>
-                                            <SolidColorBrush Color="{Binding DataContext.LyricsSettings.TextColor, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=Black}"/>
-                                        </TextBlock.Foreground>
-                                        <TextBlock.Effect>
-                                            <DropShadowEffect BlurRadius="{Binding DataContext.LyricsSettings.BlurRadius, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=0}"
-                                                              Opacity="{Binding DataContext.LyricsSettings.ShadowColor.A, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ByteToOpacityConverter}, FallbackValue=0}"
-                                                              ShadowDepth="{Binding DataContext.LyricsSettings.ShadowDepth, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=0}"
-                                                              Color="{Binding DataContext.LyricsSettings.ShadowColor, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=#00000000}"/>
-                                        </TextBlock.Effect>
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                        <Setter Property="Foreground" Value="{DynamicResource MaterialDesign.Brush.Primary.Foreground}"/>
-                                                        <Setter Property="FontWeight" Value="Bold"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
+                                    <StackPanel>
+                                        <TextBlock Name="LyricLine"
+                                                   FontFamily="{Binding DataContext.LyricsSettings.FontFamily, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   FontSize="{Binding DataContext.LyricsSettings.FontSize, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   FontStyle="{Binding DataContext.LyricsSettings.FontStyle, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   FontWeight="{Binding DataContext.LyricsSettings.FontWeight, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   Text="{Binding Text}"
+                                                   TextAlignment="{Binding DataContext.LyricsSettings.TextAlignment, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   TextWrapping="Wrap">
+                                            <TextBlock.Foreground>
+                                                <SolidColorBrush Color="{Binding DataContext.LyricsSettings.TextColor, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=Black}"/>
+                                            </TextBlock.Foreground>
+                                            <TextBlock.Effect>
+                                                <DropShadowEffect BlurRadius="{Binding DataContext.LyricsSettings.BlurRadius, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=0}"
+                                                                  Opacity="{Binding DataContext.LyricsSettings.ShadowColor.A, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ByteToOpacityConverter}, FallbackValue=0}"
+                                                                  ShadowDepth="{Binding DataContext.LyricsSettings.ShadowDepth, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=0}"
+                                                                  Color="{Binding DataContext.LyricsSettings.ShadowColor, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=#00000000}"/>
+                                            </TextBlock.Effect>
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource MaterialDesign.Brush.Primary.Foreground}"/>
+                                                            <Setter Property="FontWeight" Value="Bold"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Margin="0,2,0,0"
+                                                   FontFamily="{Binding DataContext.LyricsSettings.FontFamily, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   FontSize="{Binding DataContext.LyricsSettings.TranslationFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   FontStyle="{Binding DataContext.LyricsSettings.FontStyle, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   Opacity="0.72"
+                                                   Text="{Binding Translation}"
+                                                   TextAlignment="{Binding DataContext.LyricsSettings.TextAlignment, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   TextWrapping="Wrap">
+                                            <TextBlock.Foreground>
+                                                <SolidColorBrush Color="{Binding DataContext.LyricsSettings.TextColor, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=Black}"/>
+                                            </TextBlock.Foreground>
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding HasTranslation}" Value="True"/>
+                                                                <Condition Binding="{Binding DataContext.LyricsSettings.TranslationRevealed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
+                                                            </MultiDataTrigger.Conditions>
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </MultiDataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
                                 </Border>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -557,7 +615,7 @@
                              Text="{Binding Track.Lyrics.Text}"
                              TextAlignment="{Binding LyricsSettings.TextAlignment}"
                              TextWrapping="Wrap"
-                             Visibility="{Binding Track.HasSyncedLyrics, Converter={StaticResource InverseBooleanToVisibilityConverter}}"
+                             Visibility="{Binding Track.UseLineList, Converter={StaticResource InverseBooleanToVisibilityConverter}}"
                              VerticalScrollBarVisibility="Auto">
                         <TextBox.Resources>
                             <Style BasedOn="{StaticResource LyricsScrollBar}" TargetType="ScrollBar"/>

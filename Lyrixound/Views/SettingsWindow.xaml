@@ -162,7 +162,7 @@
                 <TextBlock Margin="0,8,0,16"
                            FontSize="12"
                            Foreground="{DynamicResource MaterialDesignBodyLight}"
-                           Text="Purchase Pro to get Dark mode, click-through, and Pro lyrics styles. More exclusive Pro features will be added in future updates. The main features remain free."
+                           Text="Purchase Pro to get Dark mode, click-through, Pro lyrics styles, and line-by-line translation. More exclusive Pro features will be added in future updates. The main features remain free."
                            TextWrapping="Wrap"
                            Visibility="{Binding IsPro, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
                 <TextBlock Margin="0,8,0,16"

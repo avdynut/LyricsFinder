@@ -1,0 +1,47 @@
+<Window x:Class="Lyrixound.Views.TranslationSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:Lyrixound.ViewModels"
+        Title="Lyrics Translation"
+        Width="320"
+        d:DataContext="{d:DesignInstance vm:LyricsSettingsViewModel}"
+        Background="{DynamicResource MaterialDesignPaper}"
+        FontFamily="{DynamicResource MaterialDesignFont}"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        SizeToContent="Height"
+        TextElement.Foreground="{DynamicResource MaterialDesignBody}"
+        mc:Ignorable="d">
+    <StackPanel Margin="16">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock VerticalAlignment="Center"
+                       Style="{StaticResource MaterialDesignBody2TextBlock}"
+                       Text="Show translation"/>
+            <TextBlock Margin="6,0,0,0"
+                       VerticalAlignment="Center"
+                       Text="💎"
+                       Visibility="{Binding ShowTranslationProBadge, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+        </StackPanel>
+        <ComboBox Margin="0,6,0,0"
+                  DisplayMemberPath="Label"
+                  ItemsSource="{Binding TranslationDisplayOptions}"
+                  SelectedValue="{Binding TranslationDisplay}"
+                  SelectedValuePath="Mode">
+            <ComboBox.ItemContainerStyle>
+                <Style TargetType="ComboBoxItem">
+                    <Setter Property="ToolTip" Value="{Binding ToolTip}"/>
+                </Style>
+            </ComboBox.ItemContainerStyle>
+        </ComboBox>
+        <TextBlock Margin="0,14,0,0"
+                   Style="{StaticResource MaterialDesignBody2TextBlock}"
+                   Text="Language"/>
+        <ComboBox Margin="0,6,0,0"
+                  DisplayMemberPath="Name"
+                  ItemsSource="{Binding TranslationLanguages}"
+                  SelectedValue="{Binding TranslationLanguage}"
+                  SelectedValuePath="Code"/>
+    </StackPanel>
+</Window>

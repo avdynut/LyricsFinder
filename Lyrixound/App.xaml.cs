@@ -1,4 +1,5 @@
-﻿using LyricsProviders;
+﻿using LyricsFinder.Core.LyricTypes;
+using LyricsProviders;
 using LyricsProviders.DirectoriesProvider;
 using LyricsProviders.Genius;
 using LyricsProviders.LrcLib;
@@ -88,6 +89,8 @@ namespace Lyrixound
 #endif
 
             containerRegistry.RegisterSingleton<ThemeService>();
+            containerRegistry.RegisterSingleton<ILineTranslator, GoogleLineTranslator>();
+            containerRegistry.RegisterSingleton<ILyricTranslationService, LyricTranslationService>();
 
             containerRegistry
                 .Register<ITrackInfoProvider, DirectoriesTrackInfoProvider>(DirectoriesTrackInfoProvider.Name)
@@ -127,7 +130,7 @@ namespace Lyrixound
 
             // Check if we should show the reminder
             // Show every 3rd launch, but not if user said "don't show again"
-            if (!settings.DontShowRatingReminder && settings.LaunchCount % 3 == 0)
+            if (!settings.DontShowRatingReminder && settings.LaunchCount % 5 == 0)
             {
                 // Show the rating reminder after the main window is loaded
                 owner.Loaded += (s, e) =>

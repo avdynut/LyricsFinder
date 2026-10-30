@@ -10,6 +10,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace Lyrixound.ViewModels
 {
@@ -20,6 +21,7 @@ namespace Lyrixound.ViewModels
         private readonly ILicenseService _licenseService;
         private readonly ILicenseAnalytics _licenseAnalytics;
         private bool _applyingPreset;
+        private bool _pointerOverLyrics;
 
         public double FontSize
         {
@@ -28,6 +30,7 @@ namespace Lyrixound.ViewModels
             {
                 _lyricsSettings.FontSize = Math.Round(Math.Clamp(value, 7, 200), 0);
                 RaisePropertyChanged();
+                RaisePropertyChanged(nameof(TranslationFontSize));
                 UpdateSelectedPreset();
             }
         }
@@ -156,6 +159,100 @@ namespace Lyrixound.ViewModels
 
         public FontStyle FontStyle => IsItalic ? FontStyles.Italic : FontStyles.Normal;
         public FontWeight FontWeight => IsBold ? FontWeights.Bold : FontWeights.Normal;
+        public double TranslationFontSize => Math.Max(11, Math.Round(FontSize * 0.8, 0));
+
+        public IReadOnlyList<TranslationDisplayOption> TranslationDisplayOptions { get; } =
+        [
+            new TranslationDisplayOption(TranslationDisplayMode.Off, "Off"),
+            new TranslationDisplayOption(TranslationDisplayMode.Always, "Always"),
+            new TranslationDisplayOption(TranslationDisplayMode.OnHover, "On hover", "Does not work with click-through"),
+        ];
+
+        public IReadOnlyList<TranslationLanguageOption> TranslationLanguages { get; }
+
+        public TranslationDisplayMode TranslationDisplay
+        {
+            get => _licenseService.IsPro ? _lyricsSettings.TranslationDisplay : TranslationDisplayMode.Off;
+            set
+            {
+                if (value != TranslationDisplayMode.Off && !_licenseService.IsPro)
+                {
+                    ShowPaywall("translation");
+                    if (_licenseService.IsPro)
+                    {
+                        _lyricsSettings.TranslationDisplay = value;
+                        RaisePropertyChanged();
+                        RaisePropertyChanged(nameof(ShowTranslationLayout));
+                        RaisePropertyChanged(nameof(TranslationRevealed));
+                        return;
+                    }
+
+                    // The combo applies the click before this setter returns, and ignores a
+                    // property change raised from inside that update. Refresh after it finishes.
+                    Dispatcher.CurrentDispatcher.BeginInvoke(
+                        () => RaisePropertyChanged(nameof(TranslationDisplay)),
+                        DispatcherPriority.Background);
+                    return;
+                }
+
+                if (_lyricsSettings.TranslationDisplay == value)
+                {
+                    RaisePropertyChanged();
+                    return;
+                }
+
+                _lyricsSettings.TranslationDisplay = value;
+                RaisePropertyChanged();
+                RaisePropertyChanged(nameof(ShowTranslationLayout));
+                RaisePropertyChanged(nameof(TranslationRevealed));
+            }
+        }
+
+        public string TranslationLanguage
+        {
+            get => NormalizeLanguageCode(string.IsNullOrWhiteSpace(_lyricsSettings.TranslationLanguage)
+                ? LyricsSettings.DefaultTranslationLanguage()
+                : _lyricsSettings.TranslationLanguage);
+            set
+            {
+                var language = string.IsNullOrWhiteSpace(value) ? LyricsSettings.DefaultTranslationLanguage() : value;
+                if (_lyricsSettings.TranslationLanguage == language)
+                    return;
+
+                _lyricsSettings.TranslationLanguage = language;
+                RaisePropertyChanged();
+            }
+        }
+
+        public bool ShowTranslationLayout =>
+            _licenseService.IsPro && _lyricsSettings.TranslationDisplay != TranslationDisplayMode.Off;
+
+        public bool TranslationRevealed
+        {
+            get
+            {
+                if (!_licenseService.IsPro)
+                    return false;
+
+                return _lyricsSettings.TranslationDisplay switch
+                {
+                    TranslationDisplayMode.Always => true,
+                    TranslationDisplayMode.OnHover => _pointerOverLyrics,
+                    _ => false
+                };
+            }
+        }
+
+        public bool ShowTranslationProBadge => !_licenseService.IsPro;
+
+        public void SetPointerOverLyrics(bool over)
+        {
+            if (_pointerOverLyrics == over)
+                return;
+
+            _pointerOverLyrics = over;
+            RaisePropertyChanged(nameof(TranslationRevealed));
+        }
 
         public IReadOnlyList<LyricsStylePreset> Presets { get; } =
         [
@@ -187,6 +284,7 @@ namespace Lyrixound.ViewModels
             _licenseService = licenseService;
             _licenseAnalytics = licenseAnalytics;
             ApplyPresetCommand = new DelegateCommand<LyricsStylePreset>(ApplyPreset);
+            TranslationLanguages = BuildTranslationLanguages(lyricsSettings.TranslationLanguage);
             _themeService.ThemeChanged += (_, _) => OnThemeChanged();
             _licenseService.EntitlementChanged += (_, _) => OnEntitlementChanged();
             ApplyThemeToPresets();
@@ -220,6 +318,10 @@ namespace Lyrixound.ViewModels
             }
 
             RefreshProBadges();
+            RaisePropertyChanged(nameof(TranslationDisplay));
+            RaisePropertyChanged(nameof(ShowTranslationLayout));
+            RaisePropertyChanged(nameof(TranslationRevealed));
+            RaisePropertyChanged(nameof(ShowTranslationProBadge));
             if (_licenseService.IsPro || _applyingPreset)
                 return;
 
@@ -271,6 +373,39 @@ namespace Lyrixound.ViewModels
                 _lyricsSettings.PresetName = name;
         }
 
+        private static string NormalizeLanguageCode(string code)
+        {
+            if (string.Equals(code, "zh", StringComparison.OrdinalIgnoreCase))
+                return "zh-CN";
+            if (string.Equals(code, "nb", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(code, "nn", StringComparison.OrdinalIgnoreCase))
+                return "no";
+
+            return code;
+        }
+
+        private static IReadOnlyList<TranslationLanguageOption> BuildTranslationLanguages(string selectedCode)
+        {
+            selectedCode = NormalizeLanguageCode(selectedCode);
+            var languages = TranslationLanguageOption.Common.ToList();
+            if (!string.IsNullOrWhiteSpace(selectedCode) &&
+                languages.All(item => !string.Equals(item.Code, selectedCode, StringComparison.OrdinalIgnoreCase)))
+            {
+                languages.Add(new TranslationLanguageOption(selectedCode, selectedCode.ToUpperInvariant()));
+            }
+
+            return languages
+                .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+        }
+
+        private void ShowPaywall(string source)
+        {
+            var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(window => window.IsActive)
+                ?? Application.Current?.MainWindow;
+            PaywallWindow.Show(owner, _licenseService, _licenseAnalytics, source);
+        }
+
         private void ApplyPreset(LyricsStylePreset preset)
         {
             if (preset == null)
@@ -278,9 +413,7 @@ namespace Lyrixound.ViewModels
 
             if (preset.RequiresPro && !_licenseService.IsPro)
             {
-                var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(window => window.IsActive)
-                    ?? Application.Current?.MainWindow;
-                PaywallWindow.Show(owner, _licenseService, _licenseAnalytics, "preset");
+                ShowPaywall("preset");
                 RefreshProBadges();
                 if (!_licenseService.IsPro)
                     return;

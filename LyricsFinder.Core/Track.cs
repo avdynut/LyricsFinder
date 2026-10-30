@@ -10,6 +10,9 @@ namespace LyricsFinder.Core
         public IEnumerable<string> Genres { get; set; }
         public object Thumbnail { get; set; }
 
+        public string MusixmatchCommonTrackId { get; set; }
+        public string MusixmatchTrackId { get; set; }
+
         public bool IsTrackEmpty => this == new Track();
 
         public Track()

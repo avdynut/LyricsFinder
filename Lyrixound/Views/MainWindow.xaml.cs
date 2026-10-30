@@ -79,6 +79,7 @@ namespace Lyrixound.Views
         private LowLevelMouseProc _mouseProc;
         private bool _searchPanelDismissed;
         private LyricsSettingsWindow _lyricsSettingsWindow;
+        private TranslationSettingsWindow _translationSettingsWindow;
         private SettingsWindow _settingsWindow;
 
         public MainWindow(
@@ -170,6 +171,11 @@ namespace Lyrixound.Views
             if (ClickThroughMenuItem != null)
             {
                 ClickThroughMenuItem.Header = isPro ? "Click Through" : "Click Through 💎";
+            }
+
+            if (TranslationMenuItem != null)
+            {
+                TranslationMenuItem.Header = isPro ? "Lyrics Translation" : "Lyrics Translation 💎";
             }
 
             ApplySavedClickThrough();
@@ -683,7 +689,9 @@ namespace Lyrixound.Views
             SetChromeElementVisible(TitleBarButtons, allowChrome && _titleBarHovered, animate);
             var overLyricsChrome = LyricsPanel.IsMouseOver || TrackHeader.IsMouseOver;
             SetChromeElementVisible(LyricsChrome, allowChrome && overLyricsChrome, animate);
-            var hasSyncedLyrics = DataContext is ViewModels.MainWindowViewModel viewModel && viewModel.Track.HasSyncedLyrics;
+            var viewModel = DataContext as ViewModels.MainWindowViewModel;
+            var hasSyncedLyrics = viewModel != null && viewModel.Track.HasSyncedLyrics;
+            viewModel?.LyricsSettings.SetPointerOverLyrics(LyricsPanel.IsMouseOver);
             SetChromeElementVisible(TimeOffsetBar, allowChrome && LyricsPanel.IsMouseOver && hasSyncedLyrics, animate);
 
             var engaged = allowChrome && IsActive;
@@ -729,7 +737,8 @@ namespace Lyrixound.Views
                 UpdateSearchPanelForContent();
             }
 
-            if (e.PropertyName == nameof(ViewModels.TrackViewModel.HasSyncedLyrics))
+            if (e.PropertyName is nameof(ViewModels.TrackViewModel.HasSyncedLyrics)
+                or nameof(ViewModels.TrackViewModel.UseLineList))
             {
                 UpdateChrome();
             }
@@ -828,6 +837,26 @@ namespace Lyrixound.Views
                 _lyricsSettingsWindow = null;
             };
             _lyricsSettingsWindow.Show();
+        }
+
+        private void OnTranslationSettingsButtonClick(object sender, RoutedEventArgs e)
+        {
+            if (_translationSettingsWindow != null)
+            {
+                _translationSettingsWindow.Activate();
+                return;
+            }
+
+            if (DataContext is not ViewModels.MainWindowViewModel { LyricsSettings: var lyricsSettings })
+                return;
+
+            _translationSettingsWindow = new TranslationSettingsWindow(_themeService)
+            {
+                Owner = this,
+                DataContext = lyricsSettings
+            };
+            _translationSettingsWindow.Closed += (_, _) => _translationSettingsWindow = null;
+            _translationSettingsWindow.Show();
         }
 
         private void OnLyricsSettingsPropertyChanged(object sender, PropertyChangedEventArgs e)

@@ -57,6 +57,9 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
             if (!string.IsNullOrWhiteSpace(matchedArtist))
                 track.Artist = matchedArtist;
 
+            track.MusixmatchCommonTrackId = commontrackId;
+            track.MusixmatchTrackId = mxmTrackId;
+
             if (hasRichsync)
             {
                 var syncedLyrics = await TryGetSyncedLyrics(commontrackId);
@@ -96,6 +99,8 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
         catch (Exception ex)
         {
             _logger.Error(ex, "Error fetching lyrics from Musixmatch");
+            track.MusixmatchCommonTrackId = null;
+            track.MusixmatchTrackId = null;
             track.Lyrics = new NoneLyric(ex.Message);
         }
 
@@ -389,7 +394,7 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
     {
         try
         {
-            using var richsyncDoc = await MusixmatchAPI.GetTrackRichsyncAsync(commontrackId, null, null);
+            using var richsyncDoc = await MusixmatchAPI.GetTrackRichsyncAsync(commontrackId);
             var message = richsyncDoc.RootElement.GetProperty("message");
 
             if (message.GetProperty("header").GetProperty("status_code").GetInt32() != (int)HttpStatusCode.OK)

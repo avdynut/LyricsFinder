@@ -1,6 +1,8 @@
 ﻿using Newtonsoft.Json;
 using Nucs.JsonSettings;
 using Nucs.JsonSettings.Autosave;
+using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 
@@ -33,5 +35,18 @@ namespace Lyrixound.Configuration
         private double TimeOffsetMilliseconds { set => TimeOffsetSeconds = value / 1000.0; }
 
         public virtual double FloatingBackgroundOpacity { get; set; } = 0.4;
+
+        public virtual TranslationDisplayMode TranslationDisplay { get; set; } = TranslationDisplayMode.Off;
+
+        public virtual string TranslationLanguage { get; set; } = DefaultTranslationLanguage();
+
+        public static string DefaultTranslationLanguage()
+        {
+            var code = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            if (string.IsNullOrWhiteSpace(code) || code.Length != 2 || code.Equals("iv", StringComparison.OrdinalIgnoreCase))
+                return "en";
+
+            return code.ToLowerInvariant();
+        }
     }
 }
