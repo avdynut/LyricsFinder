@@ -13,6 +13,8 @@ namespace Lyrixound.Configuration
 
         public virtual bool IsClickThrough { get; set; }
 
+        public virtual bool HideWhenPaused { get; set; } = true;
+
         public virtual bool Topmost { get; set; } = true;
 
         public virtual WindowState WindowState { get; set; } = WindowState.Normal;

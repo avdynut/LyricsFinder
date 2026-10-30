@@ -10,6 +10,7 @@ using SmtcWatcher;
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
@@ -38,6 +39,9 @@ namespace Lyrixound.ViewModels
         private string _playingArtist;
         private string _playingTitle;
         private int _trackSession;
+        private int _searchBusy;
+        private int _recognizeBusy;
+        private PlayerState _playerState;
 
         public TrackViewModel Track { get; }
 
@@ -70,6 +74,12 @@ namespace Lyrixound.ViewModels
         {
             get => _trackSession;
             private set => SetProperty(ref _trackSession, value);
+        }
+
+        public PlayerState PlayerState
+        {
+            get => _playerState;
+            private set => SetProperty(ref _playerState, value);
         }
 
         private ImageSource _thumbnail;
@@ -131,11 +141,12 @@ namespace Lyrixound.ViewModels
             _musicWatcher.TrackChanged += OnWatcherTrackChanged;
             _musicWatcher.ThumbnailChanged += OnThumbnailChanged;
             _musicWatcher.TrackProgressChanged += OnTrackProgressChanged;
-            _musicWatcher.PlayerStateChanged += OnPlayerStateChanged;
 
             // Timer to interpolate position between SMTC updates
             _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
             _progressTimer.Tick += OnProgressTimerTick;
+            _musicWatcher.PlayerStateChanged += OnPlayerStateChanged;
+            ApplyPlayerState(_musicWatcher.PlayerState);
 
             FindLyricsCommand = new DelegateCommand(async () => await FindLyricsAsync(), CanFindLyrics)
                 .ObservesProperty(() => SearchInProgress).ObservesProperty(() => RecognizeInProgress);
@@ -183,7 +194,7 @@ namespace Lyrixound.ViewModels
         {
             try
             {
-                SearchInProgress = true;
+                HoldSearch();
                 ProviderName = null;
                 ApplyCleanedTrackInfo(trackInfo.Artist, trackInfo.Title);
                 trackInfo = new TrackInfo { Artist = Track.Artist, Title = Track.Title };
@@ -237,7 +248,7 @@ namespace Lyrixound.ViewModels
             }
             finally
             {
-                SearchInProgress = false;
+                ReleaseSearch();
             }
         }
 
@@ -245,7 +256,7 @@ namespace Lyrixound.ViewModels
         {
             try
             {
-                RecognizeInProgress = true;
+                HoldRecognize();
                 var trackInfo = await _audioRecognitionService.RecognizeSongFromSystemAudioAsync(4);
 
                 if (trackInfo.IsRecognized)
@@ -264,12 +275,38 @@ namespace Lyrixound.ViewModels
             }
             finally
             {
-                RecognizeInProgress = false;
+                ReleaseRecognize();
             }
+        }
+
+        private void HoldSearch()
+        {
+            if (Interlocked.Increment(ref _searchBusy) == 1)
+                SearchInProgress = true;
+        }
+
+        private void ReleaseSearch()
+        {
+            if (Interlocked.Decrement(ref _searchBusy) == 0)
+                SearchInProgress = false;
+        }
+
+        private void HoldRecognize()
+        {
+            if (Interlocked.Increment(ref _recognizeBusy) == 1)
+                RecognizeInProgress = true;
+        }
+
+        private void ReleaseRecognize()
+        {
+            if (Interlocked.Decrement(ref _recognizeBusy) == 0)
+                RecognizeInProgress = false;
         }
 
         private async void OnWatcherTrackChanged(object sender, Track track)
         {
+            HoldSearch();
+            HoldRecognize();
             try
             {
                 _logger.Debug($"Track changed {_musicWatcher.PlayerId} - {_musicWatcher.PlayerState}");
@@ -304,6 +341,11 @@ namespace Lyrixound.ViewModels
             {
                 _logger.Error(ex, "Error handling track change");
             }
+            finally
+            {
+                ReleaseSearch();
+                ReleaseRecognize();
+            }
         }
 
         private void OnTrackProgressChanged(TimeSpan progress, DateTimeOffset lastUpdatedTime)
@@ -317,15 +359,23 @@ namespace Lyrixound.ViewModels
 
         private void OnPlayerStateChanged(object sender, PlayerState state)
         {
-            // Start/stop the interpolation timer based on player state
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
+            {
+                dispatcher.Invoke(() => ApplyPlayerState(state));
+                return;
+            }
+
+            ApplyPlayerState(state);
+        }
+
+        private void ApplyPlayerState(PlayerState state)
+        {
+            PlayerState = state;
             if (state == PlayerState.Playing)
-            {
                 _progressTimer.Start();
-            }
             else
-            {
                 _progressTimer.Stop();
-            }
         }
 
         private void OnProgressTimerTick(object sender, EventArgs e)

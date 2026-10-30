@@ -111,6 +111,22 @@ namespace Lyrixound.ViewModels
 
         public void RefreshClickThrough() => RaisePropertyChanged(nameof(IsClickThrough));
 
+        public bool HideWhenPaused
+        {
+            get => _windowSettings.HideWhenPaused;
+            set
+            {
+                if (value == _windowSettings.HideWhenPaused)
+                    return;
+
+                _windowSettings.HideWhenPaused = value;
+                if (Application.Current?.MainWindow is MainWindow main)
+                    main.ApplyHideWhenPaused();
+
+                RaisePropertyChanged();
+            }
+        }
+
         public string ProStatusText => IsPro
             ? "Thank you for supporting Lyrixound!"
             : "You are using the free version.";

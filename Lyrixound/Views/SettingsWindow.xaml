@@ -124,6 +124,10 @@
                                    Visibility="{Binding IsPro, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
                     </StackPanel>
                 </CheckBox>
+                <CheckBox Margin="0,4,0,0"
+                          Content="Hide when paused"
+                          IsChecked="{Binding HideWhenPaused}"
+                          ToolTip="Hide the lyrics window a few seconds after playback pauses or stops"/>
             </StackPanel>
         </TabItem>
 

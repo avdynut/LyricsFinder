@@ -1,4 +1,5 @@
-﻿using Lyrixound.Configuration;
+﻿using LyricsFinder.Core;
+using Lyrixound.Configuration;
 using Lyrixound.Services;
 using MaterialDesignThemes.Wpf;
 using NLog;
@@ -41,6 +42,7 @@ namespace Lyrixound.Views
 
         private static readonly Duration ShowDuration = TimeSpan.FromSeconds(0.3);
         private static readonly Duration FadeDuration = TimeSpan.FromSeconds(0.5);
+        private static readonly TimeSpan IdleHideDelay = TimeSpan.FromSeconds(3);
 
         private static readonly Uri FreeIconUri = new Uri("pack://application:,,,/lyrics.ico");
         private static readonly Uri ProIconUri = new Uri("pack://application:,,,/lyrics-pro.ico");
@@ -81,6 +83,9 @@ namespace Lyrixound.Views
         private LyricsSettingsWindow _lyricsSettingsWindow;
         private TranslationSettingsWindow _translationSettingsWindow;
         private SettingsWindow _settingsWindow;
+        private readonly DispatcherTimer _idleHideTimer;
+        private bool _hiddenByPlayback;
+        private bool _userHidden;
 
         public MainWindow(
             WindowSettings settings,
@@ -96,6 +101,9 @@ namespace Lyrixound.Views
             _themeService = themeService;
             InitializeComponent();
 
+            _idleHideTimer = new DispatcherTimer { Interval = IdleHideDelay };
+            _idleHideTimer.Tick += OnIdleHideTimerTick;
+
             _licenseService.EntitlementChanged += OnEntitlementChanged;
             _themeService.ThemeChanged += OnThemeChanged;
             Loaded += (_, _) =>
@@ -108,6 +116,8 @@ namespace Lyrixound.Views
                 }
 
                 UpdateSearchPanelForContent();
+                UpdateChrome();
+                UpdatePlaybackVisibility();
             };
             ContentRoot.SizeChanged += (_, e) =>
             {
@@ -363,6 +373,7 @@ namespace Lyrixound.Views
         {
             base.OnActivated(e);
             _isForeground = true;
+            _idleHideTimer.Stop();
             UpdateTaskbarButton();
             SetClickThroughEngaged(false);
             UpdateChrome();
@@ -380,6 +391,7 @@ namespace Lyrixound.Views
             SetClickThroughEngaged(true);
             UpdateChrome();
             UpdateSearchPanelForContent();
+            ScheduleIdleHide();
         }
 
         private void UpdateTaskbarButton()
@@ -404,6 +416,7 @@ namespace Lyrixound.Views
         protected override void OnClosing(CancelEventArgs e)
         {
             _logger.Trace("Disposing before exit");
+            _idleHideTimer.Stop();
 
             if (DataContext is IDisposable disposable)
             {
@@ -486,6 +499,9 @@ namespace Lyrixound.Views
 
         private void ShowAndActivate()
         {
+            _userHidden = false;
+            _hiddenByPlayback = false;
+            _idleHideTimer.Stop();
             ShowInTaskbar = true;
             Show();
             if (WindowState == WindowState.Minimized)
@@ -530,6 +546,9 @@ namespace Lyrixound.Views
 
         private void MinimizeWindow()
         {
+            _userHidden = true;
+            _hiddenByPlayback = false;
+            _idleHideTimer.Stop();
             // ShowInTaskbar=false cannot stay minimized; WPF cancels it and only unfocuses the window.
             // Hide after minimizing so the taskbar button goes away with the window.
             ShowInTaskbar = true;
@@ -583,6 +602,28 @@ namespace Lyrixound.Views
         public void ApplySavedClickThrough()
         {
             ApplyClickThroughState(_licenseService.IsPro && _settings.IsClickThrough);
+        }
+
+        public void ApplyHideWhenPaused()
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                InvokeOnDispatcher(ApplyHideWhenPaused);
+                return;
+            }
+
+            if (_settings.HideWhenPaused)
+            {
+                UpdatePlaybackVisibility();
+                return;
+            }
+
+            _idleHideTimer.Stop();
+            if (_hiddenByPlayback)
+            {
+                _hiddenByPlayback = false;
+                ShowWithoutActivating();
+            }
         }
 
         private void ApplyClickThroughState(bool enable)
@@ -685,6 +726,12 @@ namespace Lyrixound.Views
 
         private void UpdateChrome(bool animate = true)
         {
+            if (!Dispatcher.CheckAccess())
+            {
+                InvokeOnDispatcher(() => UpdateChrome(animate));
+                return;
+            }
+
             var allowChrome = IsActive;
             SetChromeElementVisible(TitleBarButtons, allowChrome && _titleBarHovered, animate);
             var overLyricsChrome = LyricsPanel.IsMouseOver || TrackHeader.IsMouseOver;
@@ -698,7 +745,17 @@ namespace Lyrixound.Views
             var scrollBars = engaged ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden;
             Lyrics.VerticalScrollBarVisibility = scrollBars;
             ScrollViewer.SetVerticalScrollBarVisibility(SyncedLyricsList, scrollBars);
-            ContentRoot.Background.Opacity = engaged ? 1 : Math.Round(Math.Clamp(_lyricsSettings.FloatingBackgroundOpacity, 0, 1), 1);
+            if (ContentRoot.Background == null)
+                return;
+
+            var hasLyrics = viewModel?.Track.Lyrics?.Text?.Length > 0;
+            var searching = viewModel is { SearchInProgress: true } or { RecognizeInProgress: true };
+            var hideEmptyBackground = !engaged && !searching && hasLyrics != true;
+            ContentRoot.Background.Opacity = hideEmptyBackground
+                ? 0
+                : engaged
+                    ? 1
+                    : Math.Round(Math.Clamp(_lyricsSettings.FloatingBackgroundOpacity, 0, 1), 1);
         }
 
         private static void SetChromeElementVisible(UIElement element, bool visible, bool animate)
@@ -724,10 +781,15 @@ namespace Lyrixound.Views
             }
 
             if (e.PropertyName is nameof(ViewModels.MainWindowViewModel.SearchInProgress)
+                or nameof(ViewModels.MainWindowViewModel.RecognizeInProgress)
                 or nameof(ViewModels.MainWindowViewModel.TrackSession))
             {
                 UpdateSearchPanelForContent();
+                UpdateChrome();
             }
+
+            if (e.PropertyName == nameof(ViewModels.MainWindowViewModel.PlayerState))
+                UpdatePlaybackVisibility();
         }
 
         private void OnTrackPropertyChanged(object sender, PropertyChangedEventArgs e)
@@ -735,6 +797,7 @@ namespace Lyrixound.Views
             if (e.PropertyName == nameof(ViewModels.TrackViewModel.Lyrics))
             {
                 UpdateSearchPanelForContent();
+                UpdateChrome();
             }
 
             if (e.PropertyName is nameof(ViewModels.TrackViewModel.HasSyncedLyrics)
@@ -742,6 +805,108 @@ namespace Lyrixound.Views
             {
                 UpdateChrome();
             }
+        }
+
+        private void UpdatePlaybackVisibility()
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                InvokeOnDispatcher(UpdatePlaybackVisibility);
+                return;
+            }
+
+            if (DataContext is not ViewModels.MainWindowViewModel viewModel)
+                return;
+
+            if (viewModel.PlayerState == PlayerState.Playing)
+            {
+                _idleHideTimer.Stop();
+                if (_hiddenByPlayback)
+                {
+                    _hiddenByPlayback = false;
+                    ShowWithoutActivating();
+                }
+
+                return;
+            }
+
+            if (viewModel.PlayerState is PlayerState.Paused or PlayerState.Stopped)
+            {
+                ScheduleIdleHide();
+                return;
+            }
+
+            _idleHideTimer.Stop();
+        }
+
+        private void ScheduleIdleHide()
+        {
+            if (!_settings.HideWhenPaused || _userHidden || _hiddenByPlayback)
+                return;
+
+            if (DataContext is not ViewModels.MainWindowViewModel viewModel)
+                return;
+
+            if (viewModel.PlayerState is not (PlayerState.Paused or PlayerState.Stopped))
+                return;
+
+            if (IsActive)
+                return;
+
+            if (!_idleHideTimer.IsEnabled)
+                _idleHideTimer.Start();
+        }
+
+        private void OnIdleHideTimerTick(object sender, EventArgs e)
+        {
+            _idleHideTimer.Stop();
+            if (!_settings.HideWhenPaused || _userHidden || _hiddenByPlayback)
+                return;
+
+            if (DataContext is not ViewModels.MainWindowViewModel viewModel)
+                return;
+
+            if (viewModel.PlayerState is not (PlayerState.Paused or PlayerState.Stopped))
+                return;
+
+            if (IsActive)
+                return;
+
+            if (HasOwnedWindowOpen())
+            {
+                _idleHideTimer.Start();
+                return;
+            }
+
+            _hiddenByPlayback = true;
+            Hide();
+        }
+
+        private void ShowWithoutActivating()
+        {
+            var showActivated = ShowActivated;
+            ShowActivated = false;
+            try
+            {
+                Show();
+            }
+            finally
+            {
+                ShowActivated = showActivated;
+            }
+
+            UpdateTaskbarButton();
+        }
+
+        private bool HasOwnedWindowOpen()
+        {
+            foreach (Window window in OwnedWindows)
+            {
+                if (window.IsVisible)
+                    return true;
+            }
+
+            return false;
         }
 
         private void UpdateSearchPanelForContent()
