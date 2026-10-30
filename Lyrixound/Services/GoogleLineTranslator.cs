@@ -18,6 +18,7 @@ public sealed class GoogleLineTranslator : ILineTranslator
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private static readonly HttpClient Client = CreateClient();
     private readonly ConcurrentDictionary<string, string> _cache = new();
+    private static DateTimeOffset _gtxUnavailableUntil;
 
     public async Task<IReadOnlyList<string>> TranslateAsync(
         IReadOnlyList<string> lines,
@@ -164,16 +165,19 @@ public sealed class GoogleLineTranslator : ILineTranslator
 
         try
         {
-            var url =
-                "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t" +
-                $"&tl={Uri.EscapeDataString(language)}&q={Uri.EscapeDataString(text)}";
-            using var response = await Client.GetAsync(url, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                throw new TranslationRateLimitException(GetRetryAfter(response));
+            if (DateTimeOffset.UtcNow < _gtxUnavailableUntil)
+                return await TranslateChromeAsync(text, language, cancellationToken).ConfigureAwait(false);
 
-            response.EnsureSuccessStatusCode();
-            var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            return ReadTranslatedText(json);
+            try
+            {
+                return await TranslateGtxAsync(text, language, cancellationToken).ConfigureAwait(false);
+            }
+            catch (TranslationRateLimitException ex)
+            {
+                MarkGtxLimited(ex.RetryAfter);
+                Logger.Debug("Google translate gtx rate limited, using chrome client");
+                return await TranslateChromeAsync(text, language, cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -188,6 +192,40 @@ public sealed class GoogleLineTranslator : ILineTranslator
             Logger.Debug(ex, "Line translation failed");
             return null;
         }
+    }
+
+    private static Task<string> TranslateGtxAsync(string text, string language, CancellationToken cancellationToken)
+    {
+        var url =
+            "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t" +
+            $"&tl={Uri.EscapeDataString(language)}&q={Uri.EscapeDataString(text)}";
+        return GetTranslationAsync(url, cancellationToken);
+    }
+
+    private static Task<string> TranslateChromeAsync(string text, string language, CancellationToken cancellationToken)
+    {
+        var url =
+            "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto" +
+            $"&tl={Uri.EscapeDataString(language)}&q={Uri.EscapeDataString(text)}";
+        return GetTranslationAsync(url, cancellationToken);
+    }
+
+    private static async Task<string> GetTranslationAsync(string url, CancellationToken cancellationToken)
+    {
+        using var response = await Client.GetAsync(url, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            throw new TranslationRateLimitException(GetRetryAfter(response));
+
+        response.EnsureSuccessStatusCode();
+        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        return ReadTranslatedText(json);
+    }
+
+    private static void MarkGtxLimited(TimeSpan retryAfter)
+    {
+        var until = DateTimeOffset.UtcNow + retryAfter;
+        if (until > _gtxUnavailableUntil)
+            _gtxUnavailableUntil = until;
     }
 
     private static TimeSpan GetRetryAfter(HttpResponseMessage response)
@@ -229,8 +267,12 @@ public sealed class GoogleLineTranslator : ILineTranslator
             return null;
 
         var sentences = doc.RootElement[0];
-        if (sentences.ValueKind != JsonValueKind.Array)
+        if (sentences.ValueKind != JsonValueKind.Array || sentences.GetArrayLength() == 0)
             return null;
+
+        // dict-chrome-ex returns ["translation", "detected-language"] instead of sentence pairs.
+        if (sentences[0].ValueKind == JsonValueKind.String)
+            return sentences[0].GetString();
 
         var builder = new StringBuilder();
         foreach (var sentence in sentences.EnumerateArray())

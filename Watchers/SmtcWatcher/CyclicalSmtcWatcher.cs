@@ -86,10 +86,11 @@ namespace SmtcWatcher
 
             if (await _currentSession.TryGetMediaPropertiesAsync().AsTask(timeout.Token) is GlobalSystemMediaTransportControlsSessionMediaProperties mp)
             {
+                TrackTextCleaner.CleanTrack(mp.Artist, mp.Title, out var artist, out var title);
                 var next = new Track
                 {
-                    Artist = TrackTextCleaner.Clean(mp.Artist),
-                    Title = TrackTextCleaner.CleanTitle(mp.Title, mp.Artist),
+                    Artist = artist,
+                    Title = title,
                     Album = mp.AlbumTitle,
                     Genres = mp.Genres,
                     Thumbnail = mp.Thumbnail

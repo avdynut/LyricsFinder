@@ -510,8 +510,9 @@ namespace Lyrixound.ViewModels
 
         private void ApplyCleanedTrackInfo(string artist, string title)
         {
-            Track.Artist = TrackTextCleaner.Clean(artist);
-            Track.Title = TrackTextCleaner.CleanTitle(title, Track.Artist);
+            TrackTextCleaner.CleanTrack(artist, title, out var cleanedArtist, out var cleanedTitle);
+            Track.Artist = cleanedArtist;
+            Track.Title = cleanedTitle;
         }
 
         private async Task OpenLyricsAsync()
