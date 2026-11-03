@@ -2,6 +2,7 @@
 using LyricsFinder.Core.LyricTypes;
 using LyricsProviders.LrcLib;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
 using System.Text.Json;
 
 namespace LyricsProviders.Tests;
@@ -119,5 +120,144 @@ public class LrcLibPickBestLyricsTests
             new TrackInfo { Artist = "Adele", Title = "Hello" });
 
         Assert.IsNull(lyrics);
+    }
+
+    [TestMethod]
+    public void PrefersTheResultClosestToTheSongLength()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "trackName": "The Resistance",
+                "artistName": "Skillet",
+                "duration": 220,
+                "syncedLyrics": "[00:01.00]album",
+                "plainLyrics": "album",
+                "instrumental": false
+              },
+              {
+                "trackName": "The Resistance",
+                "artistName": "Skillet",
+                "duration": 240,
+                "syncedLyrics": "[00:27.32]video",
+                "plainLyrics": "video",
+                "instrumental": false
+              }
+            ]
+            """);
+
+        var lyrics = LrcLibTrackInfoProvider.PickBestLyrics(
+            doc.RootElement,
+            new TrackInfo
+            {
+                Artist = "Skillet",
+                Title = "The Resistance",
+                Duration = TimeSpan.FromSeconds(240)
+            });
+
+        Assert.AreEqual("[00:27.32]video", lyrics.Text);
+    }
+
+    [TestMethod]
+    public void IgnoresLengthWhenTheMediaIsALongVideo()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "trackName": "The Resistance",
+                "artistName": "Skillet",
+                "duration": 220,
+                "syncedLyrics": "[00:01.00]song",
+                "plainLyrics": "song",
+                "instrumental": false
+              },
+              {
+                "trackName": "The Resistance",
+                "artistName": "Skillet",
+                "duration": 3600,
+                "syncedLyrics": "[00:01.00]mix",
+                "plainLyrics": "mix",
+                "instrumental": false
+              }
+            ]
+            """);
+
+        var lyrics = LrcLibTrackInfoProvider.PickBestLyrics(
+            doc.RootElement,
+            new TrackInfo
+            {
+                Artist = "Skillet",
+                Title = "The Resistance",
+                Duration = TimeSpan.FromHours(1)
+            });
+
+        Assert.AreEqual("[00:01.00]song", lyrics.Text);
+    }
+
+    [TestMethod]
+    public void IgnoresResultDurationsWhenTheQueryHasNoLength()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "trackName": "The Resistance",
+                "artistName": "Skillet",
+                "duration": 220,
+                "syncedLyrics": "[00:01.00]first",
+                "plainLyrics": "first",
+                "instrumental": false
+              },
+              {
+                "trackName": "The Resistance",
+                "artistName": "Skillet",
+                "duration": 240,
+                "syncedLyrics": "[00:27.32]closer to nothing",
+                "plainLyrics": "closer to nothing",
+                "instrumental": false
+              }
+            ]
+            """);
+
+        var lyrics = LrcLibTrackInfoProvider.PickBestLyrics(
+            doc.RootElement,
+            new TrackInfo { Artist = "Skillet", Title = "The Resistance" });
+
+        Assert.AreEqual("[00:01.00]first", lyrics.Text);
+    }
+
+    [TestMethod]
+    public void KeepsTheBetterNameMatchWhenItsLengthIsFarther()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "trackName": "Hello",
+                "artistName": "Someone Else",
+                "duration": 200,
+                "syncedLyrics": "[00:01.00]wrong",
+                "plainLyrics": "wrong",
+                "instrumental": false
+              },
+              {
+                "trackName": "Hello",
+                "artistName": "Adele",
+                "duration": 295,
+                "syncedLyrics": "[00:01.00]right",
+                "plainLyrics": "right",
+                "instrumental": false
+              }
+            ]
+            """);
+
+        var lyrics = LrcLibTrackInfoProvider.PickBestLyrics(
+            doc.RootElement,
+            new TrackInfo
+            {
+                Artist = "Adele",
+                Title = "Hello",
+                Duration = TimeSpan.FromSeconds(200)
+            });
+
+        Assert.AreEqual("[00:01.00]right", lyrics.Text);
     }
 }

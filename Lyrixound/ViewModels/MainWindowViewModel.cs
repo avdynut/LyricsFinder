@@ -196,8 +196,9 @@ namespace Lyrixound.ViewModels
             {
                 HoldSearch();
                 ProviderName = null;
+                var duration = DurationForLyricsSearch(trackInfo);
                 ApplyCleanedTrackInfo(trackInfo.Artist, trackInfo.Title);
-                trackInfo = new TrackInfo { Artist = Track.Artist, Title = Track.Title };
+                trackInfo = new TrackInfo { Artist = Track.Artist, Title = Track.Title, Duration = duration };
                 var foundTrack = await _trackInfoProvider.FindTrackAsync(trackInfo);
 
                 Track.ApplyLyrics(
@@ -408,6 +409,17 @@ namespace Lyrixound.ViewModels
         {
             _playingArtist = Track.Artist;
             _playingTitle = Track.Title;
+        }
+
+        // Player length counts only for this same item, and only when it is one song.
+        // A manual search or a recognized song can be a section of a longer video.
+        private TimeSpan? DurationForLyricsSearch(TrackInfo query)
+        {
+            var duration = query.Duration;
+            if (duration is null && IsPlayingTrack(query))
+                duration = _musicWatcher.Track?.Duration;
+
+            return TrackDuration.IsSongLength(duration) ? duration : null;
         }
 
         private bool IsPlayingTrack(TrackInfo trackInfo)

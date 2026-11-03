@@ -20,6 +20,9 @@ public class LrcLibTrackInfoProvider : ITrackInfoProvider
 
         try
         {
+            if (await TryGetBySignatureAsync(track, trackInfo))
+                return track;
+
             using var searchDoc = await LrcLibAPI.SearchLyricsByFields(trackInfo.Title, trackInfo.Artist);
             var lyrics = PickBestLyrics(searchDoc.RootElement, trackInfo, out var matchedTitle, out var matchedArtist);
             if (lyrics != null)
@@ -50,6 +53,29 @@ public class LrcLibTrackInfoProvider : ITrackInfoProvider
         return track;
     }
 
+    private async Task<bool> TryGetBySignatureAsync(Track track, TrackInfo trackInfo)
+    {
+        if (!TrackDuration.IsSongLength(trackInfo.Duration))
+            return false;
+
+        var seconds = (int)Math.Round(trackInfo.Duration.Value.TotalSeconds, MidpointRounding.AwayFromZero);
+        using var direct = await LrcLibAPI.GetLyricsBySignature(trackInfo.Title, trackInfo.Artist, trackInfo.Album, seconds);
+        if (direct == null)
+            return false;
+
+        var lyrics = ExtractLyricsFromResult(direct.RootElement);
+        if (lyrics == null)
+            return false;
+
+        var result = direct.RootElement;
+        ApplyMatchedIdentity(
+            track,
+            result.TryGetProperty("trackName", out var title) ? title.GetString() : null,
+            result.TryGetProperty("artistName", out var artist) ? artist.GetString() : null);
+        track.Lyrics = lyrics;
+        return true;
+    }
+
     internal static ILyric PickBestLyrics(JsonElement searchResults, TrackInfo trackInfo)
     {
         return PickBestLyrics(searchResults, trackInfo, out _, out _);
@@ -70,6 +96,10 @@ public class LrcLibTrackInfoProvider : ITrackInfoProvider
         ILyric best = null;
         var bestScore = 0;
         var bestIsSynced = false;
+        double? bestDurationDelta = null;
+        var querySeconds = TrackDuration.IsSongLength(trackInfo.Duration)
+            ? trackInfo.Duration.Value.TotalSeconds
+            : (double?)null;
 
         foreach (var result in searchResults.EnumerateArray())
         {
@@ -84,17 +114,65 @@ public class LrcLibTrackInfoProvider : ITrackInfoProvider
                 continue;
 
             var isSynced = lyrics is SyncedLyric;
-            if (score > bestScore || (score == bestScore && isSynced && !bestIsSynced))
+            var durationDelta = DurationDelta(result, querySeconds);
+            if (best == null || IsBetterMatch(score, isSynced, durationDelta, bestScore, bestIsSynced, bestDurationDelta))
             {
                 best = lyrics;
                 bestScore = score;
                 bestIsSynced = isSynced;
+                bestDurationDelta = durationDelta;
                 matchedTitle = resultTitle;
                 matchedArtist = resultArtist;
             }
         }
 
         return best;
+    }
+
+    private static bool IsBetterMatch(
+        int score,
+        bool isSynced,
+        double? durationDelta,
+        int bestScore,
+        bool bestIsSynced,
+        double? bestDurationDelta)
+    {
+        if (score != bestScore)
+            return score > bestScore;
+
+        var durationCompare = CompareDurationDelta(durationDelta, bestDurationDelta);
+        if (durationCompare != 0)
+            return durationCompare < 0;
+
+        return isSynced && !bestIsSynced;
+    }
+
+    private static int CompareDurationDelta(double? candidate, double? currentBest)
+    {
+        if (candidate is null && currentBest is null)
+            return 0;
+        if (candidate is null)
+            return 1;
+        if (currentBest is null)
+            return -1;
+        return candidate.Value.CompareTo(currentBest.Value);
+    }
+
+    private static double? DurationDelta(JsonElement result, double? querySeconds)
+    {
+        if (querySeconds is not { } expected || !TryGetDurationSeconds(result, out var seconds))
+            return null;
+
+        return Math.Abs(seconds - expected);
+    }
+
+    private static bool TryGetDurationSeconds(JsonElement result, out double seconds)
+    {
+        seconds = 0;
+        if (!result.TryGetProperty("duration", out var duration) || duration.ValueKind != JsonValueKind.Number)
+            return false;
+
+        return duration.TryGetDouble(out seconds) && seconds > 0;
     }
 
     private static void ApplyMatchedIdentity(Track track, string title, string artist)

@@ -123,11 +123,16 @@ public class LrcLibAPITests
         result = await LrcLibAPI.GetLyricsBySignature("Track", "", "Album", 180);
         Assert.IsNull(result);
 
-        result = await LrcLibAPI.GetLyricsBySignature("Track", "Artist", "", 180);
-        Assert.IsNull(result);
-
         result = await LrcLibAPI.GetLyricsBySignature("Track", "Artist", "Album", 0);
         Assert.IsNull(result);
+    }
+
+    [TestMethod]
+    public async Task LrcLibAPI_GetLyricsBySignature_WithoutAlbum_MatchesDuration()
+    {
+        using var result = await LrcLibAPI.GetLyricsBySignature("The Resistance", "Skillet", null, 240);
+        Assert.IsNotNull(result);
+        Assert.AreEqual(8927469, result.RootElement.GetProperty("id").GetInt32());
     }
 
     [TestMethod]

@@ -93,11 +93,17 @@ namespace SmtcWatcher
                     Title = title,
                     Album = mp.AlbumTitle,
                     Genres = mp.Genres,
-                    Thumbnail = mp.Thumbnail
+                    Thumbnail = mp.Thumbnail,
+                    Duration = TryGetTrackDuration()
                 };
 
                 if (Track != null && Track.Equals(next))
                 {
+                    if (next.Duration is { } duration)
+                    {
+                        Track.Duration = duration;
+                    }
+
                     RaiseThumbnailChanged(mp.Thumbnail);
                 }
                 else
@@ -122,9 +128,30 @@ namespace SmtcWatcher
             if (_currentSession?.GetTimelineProperties() is GlobalSystemMediaTransportControlsSessionTimelineProperties timeline)
             {
                 LastUpdatedTime = timeline.LastUpdatedTime;
+                if (Track != null && TryGetTrackDuration(timeline) is { } duration)
+                {
+                    Track.Duration = duration;
+                }
+
                 TrackProgress = timeline.Position;
                 //_logger.Debug($"Position: {timeline.Position}, StartTime: {timeline.StartTime}, EndTime: {timeline.EndTime}, LastUpdatedTime: {timeline.LastUpdatedTime}");
             }
+        }
+
+        private TimeSpan? TryGetTrackDuration()
+        {
+            return _currentSession?.GetTimelineProperties() is GlobalSystemMediaTransportControlsSessionTimelineProperties timeline
+                ? TryGetTrackDuration(timeline)
+                : null;
+        }
+
+        private static TimeSpan? TryGetTrackDuration(GlobalSystemMediaTransportControlsSessionTimelineProperties timeline)
+        {
+            var duration = timeline.EndTime - timeline.StartTime;
+            if (duration <= TimeSpan.Zero || duration > TimeSpan.FromHours(24))
+                return null;
+
+            return duration;
         }
 
         public override void Dispose()

@@ -24,6 +24,7 @@ namespace LyricsFinder.Core
             Artist = trackInfo.Artist;
             Title = trackInfo.Title;
             Album = trackInfo.Album;
+            Duration = trackInfo.Duration;
         }
 
         public override bool Equals(object obj)
@@ -60,7 +61,7 @@ namespace LyricsFinder.Core
 
         public TrackInfo ToTrackInfo()
         {
-            return new TrackInfo { Title = Title, Artist = Artist, Album = Album };
+            return new TrackInfo { Title = Title, Artist = Artist, Album = Album, Duration = Duration };
         }
     }
 }

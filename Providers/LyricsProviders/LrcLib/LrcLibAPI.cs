@@ -25,18 +25,18 @@ public static class LrcLibAPI
     /// </summary>
     /// <param name="trackName">Title of the track</param>
     /// <param name="artistName">Name of the artist</param>
-    /// <param name="albumName">Name of the album</param>
+    /// <param name="albumName">Name of the album, omitted when the player has none</param>
     /// <param name="duration">Track's duration in seconds</param>
     /// <returns>JsonDocument containing track lyrics or null if not found</returns>
     public static async Task<JsonDocument> GetLyricsBySignature(string trackName, string artistName, string albumName, int duration)
     {
-        if (string.IsNullOrWhiteSpace(trackName) || string.IsNullOrWhiteSpace(artistName) ||
-            string.IsNullOrWhiteSpace(albumName) || duration <= 0)
-        {
+        if (string.IsNullOrWhiteSpace(trackName) || string.IsNullOrWhiteSpace(artistName) || duration <= 0)
             return null;
-        }
 
-        var url = $"get?track_name={HttpUtility.UrlEncode(trackName)}&artist_name={HttpUtility.UrlEncode(artistName)}&album_name={HttpUtility.UrlEncode(albumName)}&duration={duration}";
+        var url = $"get?track_name={HttpUtility.UrlEncode(trackName)}&artist_name={HttpUtility.UrlEncode(artistName)}";
+        if (!string.IsNullOrWhiteSpace(albumName))
+            url += $"&album_name={HttpUtility.UrlEncode(albumName)}";
+        url += $"&duration={duration}";
 
         try
         {
