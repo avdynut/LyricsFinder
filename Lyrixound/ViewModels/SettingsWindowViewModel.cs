@@ -58,15 +58,17 @@ namespace Lyrixound.ViewModels
 
         public bool IsPro => _licenseService.IsPro;
 
-        public bool IsDarkTheme
+        public AppTheme[] ThemeModes { get; } = [AppTheme.Auto, AppTheme.Light, AppTheme.Dark];
+
+        public AppTheme ThemeMode
         {
-            get => _themeService.IsDarkThemeActive;
+            get => _themeService.ThemeMode;
             set
             {
-                if (value == IsDarkTheme)
+                if (value == ThemeMode)
                     return;
 
-                _themeService.SetDarkTheme(value);
+                _themeService.SetThemeMode(value);
                 RaisePropertyChanged();
             }
         }
@@ -273,7 +275,7 @@ namespace Lyrixound.ViewModels
         {
             RaisePropertyChanged(nameof(IsPro));
             RaisePropertyChanged(nameof(ProStatusText));
-            RaisePropertyChanged(nameof(IsDarkTheme));
+            RaisePropertyChanged(nameof(ThemeMode));
             RaisePropertyChanged(nameof(IsClickThrough));
         }
 

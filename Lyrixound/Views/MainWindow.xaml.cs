@@ -129,11 +129,7 @@ namespace Lyrixound.Views
 
         private void OnThemeChanged(object sender, EventArgs e)
         {
-            InvokeOnDispatcher(() =>
-            {
-                ApplyLyricsPanelBrush();
-                ApplyThemeChrome();
-            });
+            InvokeOnDispatcher(ApplyLyricsPanelBrush);
         }
 
         private void InvokeOnDispatcher(Action action)
@@ -151,7 +147,6 @@ namespace Lyrixound.Views
         private void ApplyProUi()
         {
             ApplyProBranding();
-            ApplyThemeChrome();
         }
 
         private void ApplyProBranding()
@@ -287,21 +282,6 @@ namespace Lyrixound.Views
             {
                 ContentRoot.Background = _lyricsPanelBrush;
             }
-        }
-
-        private void ApplyThemeChrome()
-        {
-            if (ThemeButton == null)
-            {
-                return;
-            }
-
-            var isDark = _themeService.IsDarkThemeActive;
-            ThemeButton.Content = new PackIcon
-            {
-                Kind = isDark ? PackIconKind.WhiteBalanceSunny : PackIconKind.WeatherNight
-            };
-            ThemeButton.ToolTip = isDark ? "Light mode" : "Dark mode";
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -1046,11 +1026,6 @@ namespace Lyrixound.Views
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow.Show();
             ApplyProUi();
-        }
-
-        private void OnThemeButtonClick(object sender, RoutedEventArgs e)
-        {
-            _themeService.ToggleDarkTheme();
         }
 
         private void OnSupportAuthorClick(object sender, RoutedEventArgs e)

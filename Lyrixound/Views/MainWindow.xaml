@@ -218,19 +218,6 @@
                             </md:ToggleButtonAssist.OnContent>
                         </ToggleButton>
 
-                        <Button Name="ThemeButton"
-                                Width="32"
-                                Height="32"
-                                Margin="2,0"
-                                Padding="0"
-                                Click="OnThemeButtonClick"
-                                Style="{StaticResource MaterialDesignIconButton}"
-                                ToolTip="Dark mode">
-                            <md:PackIcon Width="18"
-                                         Height="18"
-                                         Kind="WeatherNight"/>
-                        </Button>
-
                         <Button Width="32"
                                 Height="32"
                                 Margin="2,0"

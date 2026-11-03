@@ -3,6 +3,7 @@ using LyricsProviders.Genius;
 using LyricsProviders.LrcLib;
 using LyricsProviders.LyricsOvh;
 using LyricsProviders.MusixMatch;
+using Newtonsoft.Json;
 using Nucs.JsonSettings;
 using Nucs.JsonSettings.Autosave;
 using System;
@@ -40,7 +41,31 @@ namespace Lyrixound.Configuration
 
         public virtual bool DevSimulatePro { get; set; }
 
-        public virtual bool IsDarkTheme { get; set; }
+        private AppTheme _themeMode = AppTheme.Auto;
+        private bool _themeModeSpecified;
+
+        public virtual AppTheme ThemeMode
+        {
+            get => _themeMode;
+            set
+            {
+                _themeMode = value;
+                _themeModeSpecified = true;
+            }
+        }
+
+        // Old settings files stored a bool. Ignored once ThemeMode is present, in either JSON order.
+        [JsonProperty(nameof(IsDarkTheme))]
+        private bool IsDarkTheme
+        {
+            set
+            {
+                if (_themeModeSpecified)
+                    return;
+
+                _themeMode = value ? AppTheme.Dark : AppTheme.Light;
+            }
+        }
 
         public virtual ObservableCollection<Element> LyricsProviders { get; set; } = new ObservableCollection<Element>();
 
