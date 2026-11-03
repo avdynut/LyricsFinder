@@ -90,6 +90,7 @@ namespace LyricsFinder.Core.Tests
         [DataRow("Phil Wickham -- What An Awesome God (Official Music Video)", "Phil Wickham", "What An Awesome God")]
         [DataRow("PHIL WICKHAM - What An Awesome God Official Music Video", "Phil Wickham", "What An Awesome God")]
         [DataRow("Phil Wickham - What An Awesome God (Official Music Video)", "PhilWickhamVEVO", "What An Awesome God")]
+        [DataRow("Skillet - \"The Resistance\"", "Skillet", "The Resistance")]
         public void CleanTitle_StripsDuplicatedArtistPrefix(string title, string artist, string expected)
         {
             Assert.AreEqual(expected, TrackTextCleaner.CleanTitle(title, artist));
@@ -114,20 +115,6 @@ namespace LyricsFinder.Core.Tests
         }
 
         [TestMethod]
-        [DataRow("Despacito - YouTube", "Despacito")]
-        [DataRow("Despacito – YouTube", "Despacito")]
-        [DataRow("Despacito — YouTube", "Despacito")]
-        [DataRow("Despacito - youtube", "Despacito")]
-        [DataRow("Despacito - YouTube Music", "Despacito")]
-        [DataRow("Despacito (Official Video) - YouTube", "Despacito")]
-        [DataRow("How to YouTube - YouTube", "How to YouTube")]
-        [DataRow("YouTube Rewind", "YouTube Rewind")]
-        public void Clean_StripsYouTubeDocumentSuffix(string input, string expected)
-        {
-            Assert.AreEqual(expected, TrackTextCleaner.Clean(input));
-        }
-
-        [TestMethod]
         [DataRow("\"The Resistance\"", "The Resistance")]
         [DataRow("Skillet - \"The Resistance\"", "Skillet - The Resistance")]
         [DataRow("\u201CThe Resistance\u201D", "The Resistance")]
@@ -138,52 +125,15 @@ namespace LyricsFinder.Core.Tests
         }
 
         [TestMethod]
-        [DataRow(null, "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube", "Luis Fonsi", "Despacito ft. Daddy Yankee")]
-        [DataRow("", "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube", "Luis Fonsi", "Despacito ft. Daddy Yankee")]
-        [DataRow("Luis Fonsi - Despacito ft. Daddy Yankee - YouTube", "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube", "Luis Fonsi", "Despacito ft. Daddy Yankee")]
-        [DataRow("YouTube", "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube", "Luis Fonsi", "Despacito ft. Daddy Yankee")]
-        [DataRow(null, "Luis Fonsi - Despacito ft. Daddy Yankee (Official Video) - YouTube", "Luis Fonsi", "Despacito ft. Daddy Yankee")]
-        [DataRow(null, "A-ha - Take On Me - YouTube", "A-ha", "Take On Me")]
-        [DataRow(null, "Despacito - YouTube", null, "Despacito")]
-        [DataRow("Luis Fonsi", "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube", "Luis Fonsi", "Despacito ft. Daddy Yankee")]
-        [DataRow("Queen", "Queen - Bohemian Rhapsody - YouTube", "Queen", "Bohemian Rhapsody")]
         [DataRow(null, "Queen - Bohemian Rhapsody", null, "Queen - Bohemian Rhapsody")]
-        [DataRow("PhilWickhamVEVO", "Phil Wickham - What An Awesome God (Official Music Video)", "Phil Wickham", "What An Awesome God")]
-        [DataRow("Skillet", "\"The Resistance\"", "Skillet", "The Resistance")]
-        [DataRow("Skillet", "Skillet - \"The Resistance\"", "Skillet", "The Resistance")]
-        [DataRow(null, "Skillet - \"The Resistance\" - YouTube", "Skillet", "The Resistance")]
-        public void CleanTrack_SplitsYouTubeDocumentTitle(string artist, string title, string expectedArtist, string expectedTitle)
+        [DataRow(null, "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube", null, "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube")]
+        [DataRow("", "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube", "", "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube")]
+        [DataRow("YouTube", "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube", "YouTube", "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube")]
+        public void CleanTrack_KeepsDashedTitle_WhenArtistWasNotProvided(string artist, string title, string expectedArtist, string expectedTitle)
         {
             TrackTextCleaner.CleanTrack(artist, title, out var cleanedArtist, out var cleanedTitle);
             Assert.AreEqual(expectedArtist, cleanedArtist);
             Assert.AreEqual(expectedTitle, cleanedTitle);
-        }
-
-        [TestMethod]
-        public void CleanTrack_Splits_WhenOnlyArtistHoldsTheDocumentTitle()
-        {
-            TrackTextCleaner.CleanTrack(
-                "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube",
-                null,
-                out var artist,
-                out var title);
-
-            Assert.AreEqual("Luis Fonsi", artist);
-            Assert.AreEqual("Despacito ft. Daddy Yankee", title);
-        }
-
-        [TestMethod]
-        public void CleanTrack_IsIdempotent_ForYouTubeDocumentTitle()
-        {
-            TrackTextCleaner.CleanTrack(
-                null,
-                "Luis Fonsi - Despacito ft. Daddy Yankee - YouTube",
-                out var artist,
-                out var title);
-            TrackTextCleaner.CleanTrack(artist, title, out var againArtist, out var againTitle);
-
-            Assert.AreEqual(artist, againArtist);
-            Assert.AreEqual(title, againTitle);
         }
 
         [TestMethod]

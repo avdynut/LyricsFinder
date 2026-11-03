@@ -5,9 +5,8 @@ namespace LyricsFinder.Core
 {
     /// <summary>
     /// Strips common YouTube / browser SMTC noise from track titles and artists
-    /// (channel suffixes after "|", "Official Video" labels, " - Topic", the
-    /// " - YouTube" document-title suffix, etc.) without removing parentheses
-    /// that are part of a real song name.
+    /// (channel suffixes after "|", "Official Video" labels, " - Topic", etc.)
+    /// without removing parentheses that are part of a real song name.
     /// </summary>
     public static partial class TrackTextCleaner
     {
@@ -42,12 +41,6 @@ namespace LyricsFinder.Core
 
         [GeneratedRegex(@"\s*-\s*Topic\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
         private static partial Regex TopicSuffixRegex();
-
-        // Chrome now publishes YouTube's document title ("Artist - Song - YouTube") as the only SMTC line.
-        [GeneratedRegex(
-            @"\s*(?:[\-\u2010-\u2015\u2212\uFF0D]|--)\s*YouTube(?:\s+Music)?\s*$",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-        private static partial Regex YouTubeSuffixRegex();
 
         [GeneratedRegex(@"\s*VEVO\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
         private static partial Regex VevoSuffixRegex();
@@ -110,7 +103,6 @@ namespace LyricsFinder.Core
 
             text = NoiseLabelRegex().Replace(text, string.Empty);
             text = TrailingNoiseRegex().Replace(text, string.Empty);
-            text = YouTubeSuffixRegex().Replace(text, string.Empty);
             text = TopicSuffixRegex().Replace(text, string.Empty);
             var hadVevo = VevoSuffixRegex().IsMatch(text);
             text = VevoSuffixRegex().Replace(text, string.Empty);
@@ -123,11 +115,10 @@ namespace LyricsFinder.Core
         }
 
         /// <summary>
-        /// Cleans artist and title for lyrics lookup. Chrome's YouTube document title
-        /// ("Artist - Song - YouTube") is split when no artist is provided. Other YouTube
-        /// sessions put the channel name in the artist field ("Ulterium Records") and
-        /// "Artist - Song" in the title; that channel name is dropped. A title of the form
-        /// "Song | Artist | Channel" yields the middle segment as the artist.
+        /// Cleans artist and title for lyrics lookup. A channel name in the artist
+        /// field ("Ulterium Records") is dropped when the title is already
+        /// "Artist - Song". A title of the form "Song | Artist | Channel" yields
+        /// the middle segment as the artist.
         /// </summary>
         public static void CleanTrack(string artist, string title, out string cleanedArtist, out string cleanedTitle)
         {
@@ -138,20 +129,6 @@ namespace LyricsFinder.Core
             {
                 artist = pipedArtist;
                 title = pipedTitle;
-            }
-
-            if (string.IsNullOrWhiteSpace(title) && HasYouTubeDocumentSuffix(artist))
-            {
-                title = artist;
-                artist = null;
-            }
-
-            if (HasYouTubeDocumentSuffix(title) &&
-                ArtistWasNotProvided(artist, title) &&
-                TryParseYouTubeDocumentTitle(title, out var parsedArtist, out var parsedTitle))
-            {
-                artist = parsedArtist;
-                title = parsedTitle;
             }
 
             cleanedArtist = Clean(artist);
@@ -235,11 +212,6 @@ namespace LyricsFinder.Core
                    NoiseLabelRegex().IsMatch("(" + segment.Trim() + ")");
         }
 
-        private static bool HasYouTubeDocumentSuffix(string text)
-        {
-            return !string.IsNullOrWhiteSpace(text) && YouTubeSuffixRegex().IsMatch(NormalizeSpaces(text));
-        }
-
         private static bool HasYouTubeUploadNoise(string title)
         {
             if (string.IsNullOrWhiteSpace(title))
@@ -288,31 +260,7 @@ namespace LyricsFinder.Core
             if (string.IsNullOrWhiteSpace(artist))
                 return true;
 
-            if (NamesEqual(artist, title))
-                return true;
-
-            var cleaned = Clean(artist);
-            return NamesEqual(cleaned, "YouTube") || NamesEqual(cleaned, "YouTube Music");
-        }
-
-        private static bool TryParseYouTubeDocumentTitle(string title, out string artist, out string song)
-        {
-            artist = null;
-            song = null;
-
-            var text = NormalizeSpaces(title);
-            var suffix = YouTubeSuffixRegex().Match(text);
-            if (!suffix.Success)
-                return false;
-
-            var body = text.Substring(0, suffix.Index).Trim();
-            var split = ArtistTitleSplitRegex().Match(body);
-            if (!split.Success)
-                return false;
-
-            artist = split.Groups[1].Value.Trim();
-            song = split.Groups[2].Value.Trim();
-            return artist.Length > 0 && song.Length > 0;
+            return NamesEqual(artist, title);
         }
 
         private static bool NamesEqual(string left, string right)
