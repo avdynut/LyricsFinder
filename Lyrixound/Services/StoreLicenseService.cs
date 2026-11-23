@@ -34,6 +34,12 @@ public class StoreLicenseService : LicenseServiceBase
                 pair.Value.IsActive &&
                 (string.Equals(pair.Key, ProConstants.ProStoreId, StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(pair.Value.InAppOfferToken, ProConstants.ProProductId, StringComparison.Ordinal)));
+
+            if (!isPro)
+            {
+                LogAddOnLicenses(license);
+            }
+
             SetIsPro(isPro);
         }
         catch (Exception ex)
@@ -106,6 +112,25 @@ public class StoreLicenseService : LicenseServiceBase
         {
             _logger.Error(ex, "Store restore failed");
             return LicenseResult.Failed;
+        }
+    }
+
+    private void LogAddOnLicenses(StoreAppLicense license)
+    {
+        if (license.AddOnLicenses.Count == 0)
+        {
+            _logger.Info("Store reports no add-on licenses for this app");
+            return;
+        }
+
+        foreach (var pair in license.AddOnLicenses)
+        {
+            _logger.Warn(
+                "Store add-on did not match Pro: key={Key} skuStoreId={SkuStoreId} inAppOfferToken={InAppOfferToken} isActive={IsActive}",
+                pair.Key,
+                pair.Value?.SkuStoreId,
+                pair.Value?.InAppOfferToken,
+                pair.Value?.IsActive);
         }
     }
 
