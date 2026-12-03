@@ -55,7 +55,7 @@ public class GeniusTrackInfoProvider : ITrackInfoProvider
         catch (Exception ex)
         {
             _logger.Error(ex, "Error fetching lyrics from Genius");
-            track.Lyrics = new NoneLyric(ex.Message);
+            track.Lyrics = NoneLyric.FromException(ex);
         }
 
         return track;

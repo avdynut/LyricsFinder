@@ -21,7 +21,7 @@ public abstract class LicenseServiceBase : ILicenseService
 
     public abstract Task RefreshAsync();
 
-    public abstract Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle);
+    public abstract Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle, string source);
 
     public abstract Task<LicenseResult> RestoreAsync();
 

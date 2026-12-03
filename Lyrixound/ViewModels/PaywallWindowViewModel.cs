@@ -16,6 +16,7 @@ public class PaywallWindowViewModel : BindableBase
     private bool _purchaseCompleted;
     private string _statusMessage;
     private Func<IntPtr> _getOwnerWindowHandle;
+    private string _source = "unknown";
 
     public PaywallWindowViewModel(ILicenseService licenseService, ILicenseAnalytics licenseAnalytics)
     {
@@ -63,6 +64,7 @@ public class PaywallWindowViewModel : BindableBase
     public void OnOpened(string source, Func<IntPtr> getOwnerWindowHandle)
     {
         _getOwnerWindowHandle = getOwnerWindowHandle;
+        _source = source;
         _licenseAnalytics.PaywallShown(source);
         PurchaseCompleted = false;
         StatusMessage = null;
@@ -76,7 +78,7 @@ public class PaywallWindowViewModel : BindableBase
         try
         {
             var hwnd = _getOwnerWindowHandle?.Invoke() ?? IntPtr.Zero;
-            var result = await _licenseService.PurchaseAsync(hwnd);
+            var result = await _licenseService.PurchaseAsync(hwnd, _source);
             StatusMessage = result switch
             {
                 LicenseResult.Success => "Thank you for supporting Lyrixound!",

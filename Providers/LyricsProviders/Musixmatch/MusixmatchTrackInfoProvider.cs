@@ -47,7 +47,7 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
                     using var searchDoc = await MusixmatchAPI.SearchTracksAsync($"{trackInfo.Artist} {trackInfo.Title}");
                     if (!TryPickBestSearchTrack(searchDoc.RootElement, trackInfo, out commontrackId, out mxmTrackId, out hasRichsync, out hasSubtitles, out sourceUri, out matchedTitle, out matchedArtist))
                     {
-                        throw new Exception("Musixmatch search did not match the requested track.");
+                        throw new LyricsNotFoundException("Musixmatch search did not match the requested track.");
                     }
                 }
             }
@@ -91,7 +91,7 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
 
             if (string.IsNullOrEmpty(lyricsText))
             {
-                throw new Exception("Musixmatch returned no lyrics for the matched track.");
+                throw new LyricsNotFoundException("Musixmatch returned no lyrics for the matched track.");
             }
 
             track.Lyrics = new UnsyncedLyric(lyricsText) { Source = sourceUri };
@@ -101,7 +101,7 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
             _logger.Error(ex, "Error fetching lyrics from Musixmatch");
             track.MusixmatchCommonTrackId = null;
             track.MusixmatchTrackId = null;
-            track.Lyrics = new NoneLyric(ex.Message);
+            track.Lyrics = NoneLyric.FromException(ex);
         }
 
         return track;

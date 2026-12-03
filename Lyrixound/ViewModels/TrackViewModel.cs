@@ -27,7 +27,6 @@ namespace Lyrixound.ViewModels
         private bool _useLineList;
         private TimeSpan _currentPosition;
         private CancellationTokenSource _translationCts;
-
         public string Artist
         {
             get => _track.Artist;

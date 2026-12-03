@@ -163,6 +163,16 @@ namespace Lyrixound.ViewModels
             }
         }
 
+        public bool AnalyticsEnabled
+        {
+            get => Settings.AnalyticsEnabled;
+            set
+            {
+                Settings.AnalyticsEnabled = value;
+                RaisePropertyChanged();
+            }
+        }
+
         public string LyricsDirectory
         {
             get => _directoriesSettings.LyricsDirectories.FirstOrDefault();
@@ -255,11 +265,11 @@ namespace Lyrixound.ViewModels
                 var result = await _licenseService.RestoreAsync();
                 if (result == LicenseResult.Success)
                 {
-                    _licenseAnalytics.PurchaseSucceeded();
+                    _licenseAnalytics.PurchaseSucceeded("restore");
                 }
                 else if (result != LicenseResult.Cancelled)
                 {
-                    _licenseAnalytics.PurchaseFailed(result.ToString());
+                    _licenseAnalytics.PurchaseFailed(result.ToString(), "restore");
                 }
 
                 RaiseProStatusChanged();
@@ -267,7 +277,7 @@ namespace Lyrixound.ViewModels
             catch (Exception ex)
             {
                 _logger.Warn(ex, "Failed to restore purchases");
-                _licenseAnalytics.PurchaseFailed(ex.Message);
+                _licenseAnalytics.PurchaseFailed(ex.Message, "restore");
             }
         }
 

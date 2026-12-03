@@ -9,12 +9,12 @@ public class NLogLicenseAnalytics : ILicenseAnalytics
     public void PaywallShown(string source) =>
         _logger.Info("License analytics: paywall_shown source={Source}", source);
 
-    public void PurchaseStarted() =>
-        _logger.Info("License analytics: purchase_started");
+    public void PurchaseStarted(string source) =>
+        _logger.Info("License analytics: purchase_started source={Source}", source);
 
-    public void PurchaseSucceeded() =>
-        _logger.Info("License analytics: purchase_succeeded");
+    public void PurchaseSucceeded(string source) =>
+        _logger.Info("License analytics: purchase_succeeded source={Source}", source);
 
-    public void PurchaseFailed(string reason) =>
-        _logger.Warn("License analytics: purchase_failed reason={Reason}", reason);
+    public void PurchaseFailed(string reason, string source) =>
+        _logger.Warn("License analytics: purchase_failed reason={Reason} source={Source}", reason, source);
 }

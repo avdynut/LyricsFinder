@@ -4,9 +4,9 @@ public interface ILicenseAnalytics
 {
     void PaywallShown(string source);
 
-    void PurchaseStarted();
+    void PurchaseStarted(string source);
 
-    void PurchaseSucceeded();
+    void PurchaseSucceeded(string source);
 
-    void PurchaseFailed(string reason);
+    void PurchaseFailed(string reason, string source);
 }

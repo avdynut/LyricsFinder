@@ -8,6 +8,7 @@ using Prism.Commands;
 using Prism.Mvvm;
 using SmtcWatcher;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -29,6 +30,8 @@ namespace Lyrixound.ViewModels
         private readonly MultiTrackInfoProvider _trackInfoProvider;
         private readonly DispatcherTimer _progressTimer;
         private readonly AudioRecognitionService _audioRecognitionService;
+        private readonly GaMeasurementClient _analytics;
+        private readonly HashSet<string> _reportedProviderFailures = new();
         private TimeSpan _lastKnownPosition;
         private DateTimeOffset _lastPositionUpdateTime;
         private int _thumbnailGeneration;
@@ -129,11 +132,13 @@ namespace Lyrixound.ViewModels
             MultiTrackInfoProvider trackInfoProvider,
             DirectoriesProviderSettings directoriesSettings,
             LyricsSettingsViewModel lyricsSettings,
-            ILyricTranslationService translations)
+            ILyricTranslationService translations,
+            GaMeasurementClient analytics)
         {
             _musicWatcher = musicWatcher;
             _trackInfoProvider = trackInfoProvider;
             _directoriesSettings = directoriesSettings;
+            _analytics = analytics;
             LyricsSettings = lyricsSettings;
             Track = new TrackViewModel(new Track(), lyricsSettings, translations);
             _audioRecognitionService = new AudioRecognitionService();
@@ -187,6 +192,7 @@ namespace Lyrixound.ViewModels
             catch (Exception ex)
             {
                 _logger.Error(ex, "Error detecting current track");
+                TrackAppError("track_detection", ex);
             }
         }
 
@@ -199,7 +205,8 @@ namespace Lyrixound.ViewModels
                 var duration = DurationForLyricsSearch(trackInfo);
                 ApplyCleanedTrackInfo(trackInfo.Artist, trackInfo.Title);
                 trackInfo = new TrackInfo { Artist = Track.Artist, Title = Track.Title, Duration = duration };
-                var foundTrack = await _trackInfoProvider.FindTrackAsync(trackInfo);
+                var (foundTrack, providerFailures) = await _trackInfoProvider.FindTrackWithFailuresAsync(trackInfo);
+                ReportProviderFailures(providerFailures);
 
                 Track.ApplyLyrics(
                     foundTrack?.Lyrics,
@@ -246,11 +253,37 @@ namespace Lyrixound.ViewModels
             catch (Exception ex)
             {
                 _logger.Error(ex, "Error finding lyrics for {trackInfo}", trackInfo);
+                TrackAppError("lyrics_search", ex);
             }
             finally
             {
                 ReleaseSearch();
             }
+        }
+
+        private void ReportProviderFailures(IEnumerable<(string Provider, string Error)> failures)
+        {
+            foreach (var (provider, error) in failures)
+            {
+                if (!_reportedProviderFailures.Add(provider))
+                    continue;
+
+                _analytics.Track("provider_error", new Dictionary<string, object>
+                {
+                    ["provider"] = provider,
+                    ["error_details"] = error ?? ""
+                });
+            }
+        }
+
+        private void TrackAppError(string category, Exception ex)
+        {
+            _analytics.Track("app_error", new Dictionary<string, object>
+            {
+                ["error_category"] = category,
+                ["exception_type"] = ex.GetType().Name,
+                ["error_details"] = ex.ToString()
+            });
         }
 
         private async Task<RecognizedTrackInfo> RecognizeFromAudioAsync()
@@ -272,6 +305,7 @@ namespace Lyrixound.ViewModels
             catch (Exception ex)
             {
                 _logger.Error(ex, "Error during audio recognition");
+                TrackAppError("audio_recognition", ex);
                 return null;
             }
             finally
@@ -341,6 +375,7 @@ namespace Lyrixound.ViewModels
             catch (Exception ex)
             {
                 _logger.Error(ex, "Error handling track change");
+                TrackAppError("track_detection", ex);
             }
             finally
             {

@@ -25,7 +25,7 @@ public class LyricsOvhTrackInfoProvider : ITrackInfoProvider
         catch (Exception ex)
         {
             _logger.Error(ex, "Error fetching lyrics from lyrics.ovh");
-            track.Lyrics = new NoneLyric(ex.Message);
+            track.Lyrics = NoneLyric.FromException(ex);
         }
 
         return track;

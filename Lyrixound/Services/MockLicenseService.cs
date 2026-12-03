@@ -37,7 +37,7 @@ public class MockLicenseService : LicenseServiceBase, IMockLicenseService
         return Task.CompletedTask;
     }
 
-    public override Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle)
+    public override Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle, string source)
     {
         SimulatePro = true;
         return Task.FromResult(LicenseResult.Success);

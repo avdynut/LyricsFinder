@@ -21,20 +21,32 @@ namespace LyricsProviders
 
         public async Task<Track> FindTrackAsync(TrackInfo trackInfo)
         {
+            var result = await FindTrackWithFailuresAsync(trackInfo);
+            return result.Track;
+        }
+
+        public async Task<(Track Track, IReadOnlyList<(string Provider, string Error)> Failures)> FindTrackWithFailuresAsync(TrackInfo trackInfo)
+        {
             _logger.Trace("Start searching lyrics");
 
             Track unsyncedFallback = null;
             ITrackInfoProvider unsyncedProvider = null;
+            var failures = new List<(string Provider, string Error)>();
 
             foreach (var provider in _lyricsProviders().ToList())
             {
                 var track = await provider.FindTrackAsync(trackInfo);
 
+                if (track.Lyrics is NoneLyric { IsProviderFailure: true } failed)
+                {
+                    failures.Add((provider.DisplayName, failed.Error));
+                }
+
                 if (track.Lyrics is SyncedLyric)
                 {
                     _logger.Info($"Synced lyrics found by {provider.DisplayName} provider");
                     CurrentProvider = provider;
-                    return track;
+                    return (track, failures);
                 }
 
                 if (unsyncedFallback == null && track.Lyrics is not null && track.Lyrics is not NoneLyric)
@@ -49,10 +61,10 @@ namespace LyricsProviders
             {
                 _logger.Info($"Lyrics found by {unsyncedProvider.DisplayName} provider");
                 CurrentProvider = unsyncedProvider;
-                return unsyncedFallback;
+                return (unsyncedFallback, failures);
             }
 
-            return new Track { Lyrics = new NoneLyric("Lyrics not found") };
+            return (new Track { Lyrics = new NoneLyric("Lyrics not found") }, failures);
         }
 
         public MultiTrackInfoProvider(IEnumerable<ITrackInfoProvider> lyricsProviders)

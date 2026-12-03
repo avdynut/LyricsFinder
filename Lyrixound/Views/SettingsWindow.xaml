@@ -125,6 +125,10 @@
                           Content="Hide when paused"
                           IsChecked="{Binding HideWhenPaused}"
                           ToolTip="Hide the lyrics window a few seconds after playback pauses or stops"/>
+                <CheckBox Margin="0,4,0,0"
+                          Content="Send error reports"
+                          IsChecked="{Binding AnalyticsEnabled}"
+                          ToolTip="Sends app errors. It helps us to improve the app."/>
             </StackPanel>
         </TabItem>
 

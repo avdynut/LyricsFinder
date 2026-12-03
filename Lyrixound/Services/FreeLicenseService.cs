@@ -18,7 +18,7 @@ public class FreeLicenseService : LicenseServiceBase
         return Task.CompletedTask;
     }
 
-    public override Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle)
+    public override Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle, string source)
     {
         OpenStorePage();
         return Task.FromResult(LicenseResult.StoreUnavailable);

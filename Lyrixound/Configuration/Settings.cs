@@ -33,6 +33,10 @@ namespace Lyrixound.Configuration
 
         public virtual int LaunchCount { get; set; } = 0;
 
+        public virtual string AnalyticsClientId { get; set; }
+
+        public virtual bool AnalyticsEnabled { get; set; } = true;
+
         public virtual bool DontShowRatingReminder { get; set; } = false;
 
         public virtual bool? CachedIsPro { get; set; }

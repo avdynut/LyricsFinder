@@ -60,4 +60,17 @@
     </None>
   </ItemGroup>
 
+  <Target Name="GenerateGaSecrets" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <GaSecretsFile>$(IntermediateOutputPath)GaSecrets.g.cs</GaSecretsFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(GaSecretsFile)"
+                      Lines="namespace Lyrixound.Services%3B internal static class GaSecrets { public const string ApiSecret = &quot;$(LYRIXOUND_GA_API_SECRET)&quot;%3B }"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(GaSecretsFile)" />
+    </ItemGroup>
+  </Target>
+
 </Project>

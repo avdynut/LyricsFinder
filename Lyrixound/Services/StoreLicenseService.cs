@@ -49,14 +49,14 @@ public class StoreLicenseService : LicenseServiceBase
         }
     }
 
-    public override async Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle)
+    public override async Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle, string source)
     {
-        _analytics.PurchaseStarted();
+        _analytics.PurchaseStarted(source);
 
         var context = TryGetStoreContext();
         if (context == null)
         {
-            _analytics.PurchaseFailed("store_unavailable");
+            _analytics.PurchaseFailed("store_unavailable", source);
             return LicenseResult.StoreUnavailable;
         }
 
@@ -70,27 +70,27 @@ public class StoreLicenseService : LicenseServiceBase
             {
                 case StorePurchaseStatus.Succeeded:
                     await RefreshAsync();
-                    _analytics.PurchaseSucceeded();
+                    _analytics.PurchaseSucceeded(source);
                     return LicenseResult.Success;
 
                 case StorePurchaseStatus.AlreadyPurchased:
                     await RefreshAsync();
-                    _analytics.PurchaseSucceeded();
+                    _analytics.PurchaseSucceeded(source);
                     return LicenseResult.AlreadyOwned;
 
                 case StorePurchaseStatus.NotPurchased:
-                    _analytics.PurchaseFailed("cancelled");
+                    _analytics.PurchaseFailed("cancelled", source);
                     return LicenseResult.Cancelled;
 
                 default:
-                    _analytics.PurchaseFailed(result.ExtendedError?.Message ?? result.Status.ToString());
+                    _analytics.PurchaseFailed(result.ExtendedError?.Message ?? result.Status.ToString(), source);
                     return LicenseResult.Failed;
             }
         }
         catch (Exception ex)
         {
             _logger.Error(ex, "Store purchase failed");
-            _analytics.PurchaseFailed(ex.Message);
+            _analytics.PurchaseFailed(ex.Message, source);
             return LicenseResult.Failed;
         }
     }

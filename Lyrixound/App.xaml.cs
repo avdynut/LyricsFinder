@@ -154,7 +154,9 @@ namespace Lyrixound
                 .RegisterInstance(directoriesSettings)
                 .RegisterInstance(LoadSettings<LyricsSettings>("lyrics.json"))
                 .RegisterInstance(LoadSettings<WindowSettings>("window.json"))
-                .RegisterSingleton<ILicenseAnalytics, NLogLicenseAnalytics>();
+                .RegisterSingleton<GaMeasurementClient>()
+                .RegisterSingleton<NLogLicenseAnalytics>()
+                .RegisterSingleton<ILicenseAnalytics, GaLicenseAnalytics>();
 
 #if DEBUG
             containerRegistry.RegisterSingleton<ILicenseService, MockLicenseService>();
