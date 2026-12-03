@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
-        Width="530"
+        Width="590"
         AllowsTransparency="True"
         Background="Transparent"
         FontFamily="{DynamicResource MaterialDesignFont}"
@@ -49,26 +49,23 @@
             </StackPanel>
 
             <StackPanel Grid.Row="1" Margin="0,0,0,10">
-                <TextBlock FontSize="14"
+                <TextBlock FontSize="16"
                            Text="Buy Lyrixound Pro to get exclusive features and help keep the app improving."
                            TextWrapping="Wrap"/>
                 <TextBlock Margin="0,12,0,0"
-                           FontSize="13"
-                           Text="• Click-through lyrics overlay"
-                           TextWrapping="Wrap"/>
-                <TextBlock FontSize="13"
-                           Text="• Pro lyrics styles"
-                           TextWrapping="Wrap"/>
-                <TextBlock FontSize="13"
+                           FontSize="16"
                            Text="• Line-by-line lyric translation"
                            TextWrapping="Wrap"/>
-                <TextBlock FontSize="13"
-                           Text="• Priority support from the author"
+                <TextBlock FontSize="16"
+                           Text="• Click-through lyrics overlay"
                            TextWrapping="Wrap"/>
-                <TextBlock FontSize="13"
+                <TextBlock FontSize="16"
+                           Text="• Pro lyrics styles"
+                           TextWrapping="Wrap"/>
+                <TextBlock FontSize="16"
                            Text="• One-time purchase - no subscription"
                            TextWrapping="Wrap"/>
-                <TextBlock FontSize="13"
+                <TextBlock FontSize="16"
                            Text="• More Pro features in future updates"
                            TextWrapping="Wrap"/>
                 <TextBlock Margin="0,8,0,0"
