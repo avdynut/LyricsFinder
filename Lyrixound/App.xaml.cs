@@ -1,7 +1,6 @@
 ﻿using LyricsFinder.Core.LyricTypes;
 using LyricsProviders;
 using LyricsProviders.DirectoriesProvider;
-using LyricsProviders.Genius;
 using LyricsProviders.LrcLib;
 using LyricsProviders.LyricsOvh;
 using LyricsProviders.MusixMatch;
@@ -174,7 +173,6 @@ namespace Lyrixound
                 .Register<ITrackInfoProvider, DirectoriesTrackInfoProvider>(DirectoriesTrackInfoProvider.Name)
                 .Register<ITrackInfoProvider, LrcLibTrackInfoProvider>(LrcLibTrackInfoProvider.Name)
                 .Register<ITrackInfoProvider, MusixmatchTrackInfoProvider>(MusixmatchTrackInfoProvider.Name)
-                .Register<ITrackInfoProvider, GeniusTrackInfoProvider>(GeniusTrackInfoProvider.Name)
                 .Register<ITrackInfoProvider, LyricsOvhTrackInfoProvider>(LyricsOvhTrackInfoProvider.Name);
 
             var providersByName = new Dictionary<string, ITrackInfoProvider>();

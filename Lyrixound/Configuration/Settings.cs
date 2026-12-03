@@ -1,5 +1,4 @@
 ﻿using LyricsProviders.DirectoriesProvider;
-using LyricsProviders.Genius;
 using LyricsProviders.LrcLib;
 using LyricsProviders.LyricsOvh;
 using LyricsProviders.MusixMatch;
@@ -22,7 +21,6 @@ namespace Lyrixound.Configuration
             new Element(LrcLibTrackInfoProvider.Name, isEnabled: true),
             new Element(MusixmatchTrackInfoProvider.Name, isEnabled: true),
             new Element(LyricsOvhTrackInfoProvider.Name, isEnabled: true),
-            new Element(GeniusTrackInfoProvider.Name, isEnabled: true),
         ];
 
         public override string FileName { get; set; }
