@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -8,19 +9,23 @@ using System.Threading.Tasks;
 
 namespace LyricsProviders.MusixMatch;
 
-// https://github.com/Strvm/musicxmatch-api/blob/main/src/musicxmatch_api/main.py 83144cda7a81d3f072014058b18d019f343b8de6
-// https://github.com/Strvm/musicxmatch-api/issues/16#issuecomment-3855763176
-// https://github.com/spicetify/cli/pull/3790
-// https://docs.musixmatch.com/lyrics-api/
+// Mobile identity still issues tokens: apic-appmobile.musixmatch.com + mac-ios-v2.0
+// https://github.com/spicetify/spicetify-cli/pull/3790
+// https://github.com/sydlexius/canticle/blob/v1.51.6/internal/musixmatch/token.go
+// Desktop apic-desktop / web-desktop-app-v1.0 was retired in 2026 and now returns decoy payloads.
 public static class MusixmatchAPI
 {
     private static readonly HttpClient _client;
     private static readonly SemaphoreSlim _tokenLock = new(1, 1);
     private static string _userToken;
+    private static DateTime _tokenExpiresUtc;
+    private static DateTime _captchaUntilUtc;
 
     private const string BaseUrl = "https://apic-appmobile.musixmatch.com/ws/1.1/";
     private const string AppId = "mac-ios-v2.0";
     private const string UserAgent = "Musixmatch/2025120901 CFNetwork/3860.300.31 Darwin/25.2.0";
+    private static readonly TimeSpan TokenTtl = TimeSpan.FromHours(6);
+    private static readonly TimeSpan CaptchaCooldown = TimeSpan.FromMinutes(20);
 
     static MusixmatchAPI()
     {
@@ -31,45 +36,100 @@ public static class MusixmatchAPI
         _client.DefaultRequestHeaders.TryAddWithoutValidation("x-mxm-app-version", "10.1.1");
         _client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");
         _client.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", $"x-mxm-token-guid={Guid.NewGuid()}");
+        TryLoadCachedToken();
     }
+
+    internal static bool IsCaptchaCoolingDown => DateTime.UtcNow < _captchaUntilUtc;
+
+    internal static void ResetForTests()
+    {
+        _userToken = null;
+        _tokenExpiresUtc = DateTime.MinValue;
+        _captchaUntilUtc = DateTime.MinValue;
+    }
+
+    internal static bool IsDegenerateToken(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+            return true;
+        if (token.StartsWith("UpgradeOnly", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        var first = token[0];
+        for (var i = 1; i < token.Length; i++)
+        {
+            if (token[i] != first)
+                return false;
+        }
+
+        return token.Length >= 16;
+    }
+
+    internal static bool IsCaptchaHint(string hint) =>
+        string.Equals(hint, "captcha", StringComparison.OrdinalIgnoreCase);
 
     private static async Task<string> EnsureUserTokenAsync(bool forceRefresh = false)
     {
-        if (!forceRefresh && !string.IsNullOrEmpty(_userToken))
+        ThrowIfCoolingDown();
+
+        if (!forceRefresh && HasFreshToken())
             return _userToken;
 
         await _tokenLock.WaitAsync();
         try
         {
-            if (!forceRefresh && !string.IsNullOrEmpty(_userToken))
+            ThrowIfCoolingDown();
+
+            if (!forceRefresh && HasFreshToken())
                 return _userToken;
 
             using var doc = await FetchJsonAsync($"token.get?app_id={AppId}", appendUserToken: false);
             var header = doc.RootElement.GetProperty("message").GetProperty("header");
             var statusCode = header.GetProperty("status_code").GetInt32();
+            var hint = header.TryGetProperty("hint", out var hintProp) ? hintProp.GetString() : null;
             if (statusCode != (int)HttpStatusCode.OK)
             {
-                var hint = header.TryGetProperty("hint", out var hintProp) ? hintProp.GetString() : null;
+                if (statusCode == (int)HttpStatusCode.Unauthorized && IsCaptchaHint(hint))
+                    BeginCaptchaCooldown();
+
                 throw new Exception($"Musixmatch token.get failed with status {statusCode}" +
                                     (hint != null ? $" ({hint})" : string.Empty));
             }
 
-            var token = doc.RootElement
-                .GetProperty("message")
-                .GetProperty("body")
-                .GetProperty("user_token")
-                .GetString();
+            var body = doc.RootElement.GetProperty("message").GetProperty("body");
+            var token = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("user_token", out var tokenProp)
+                ? tokenProp.GetString()
+                : null;
 
-            if (string.IsNullOrEmpty(token))
-                throw new Exception("Musixmatch token.get returned an empty user_token.");
+            if (IsDegenerateToken(token))
+                throw new Exception("Musixmatch token.get returned an unusable user_token.");
 
             _userToken = token;
+            _tokenExpiresUtc = DateTime.UtcNow.Add(TokenTtl);
+            TrySaveCachedToken();
             return _userToken;
         }
         finally
         {
             _tokenLock.Release();
         }
+    }
+
+    private static bool HasFreshToken() =>
+        !string.IsNullOrEmpty(_userToken) && DateTime.UtcNow < _tokenExpiresUtc;
+
+    private static void ThrowIfCoolingDown()
+    {
+        if (IsCaptchaCoolingDown)
+            throw new Exception("Musixmatch is cooling down after a captcha challenge.");
+    }
+
+    private static void BeginCaptchaCooldown()
+    {
+        _captchaUntilUtc = DateTime.UtcNow.Add(CaptchaCooldown);
+        _userToken = null;
+        _tokenExpiresUtc = DateTime.MinValue;
+        TryDeleteCachedToken();
     }
 
     private static async Task<JsonDocument> FetchJsonAsync(string endpointQuery, bool appendUserToken)
@@ -81,12 +141,17 @@ public static class MusixmatchAPI
             url += $"&usertoken={WebUtility.UrlEncode(token)}";
         }
 
-        var response = await _client.GetStringAsync(url);
-        return JsonDocument.Parse(response);
+        using var response = await _client.GetAsync(url);
+        var payload = await response.Content.ReadAsStringAsync();
+        if (string.IsNullOrWhiteSpace(payload))
+            throw new HttpRequestException($"Musixmatch returned HTTP {(int)response.StatusCode} with an empty body.");
+
+        return JsonDocument.Parse(payload);
     }
 
-    private static bool IsTokenRenewRequired(JsonDocument doc)
+    private static bool TryReadUnauthorizedHint(JsonDocument doc, out string hint)
     {
+        hint = null;
         if (!doc.RootElement.TryGetProperty("message", out var message) ||
             !message.TryGetProperty("header", out var header) ||
             !header.TryGetProperty("status_code", out var statusProp) ||
@@ -95,25 +160,87 @@ public static class MusixmatchAPI
             return false;
         }
 
-        if (!header.TryGetProperty("hint", out var hintProp))
-            return true;
-
-        var hint = hintProp.GetString();
-        return string.Equals(hint, "renew", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(hint, "captcha", StringComparison.OrdinalIgnoreCase)
-               || string.IsNullOrEmpty(hint);
+        if (header.TryGetProperty("hint", out var hintProp))
+            hint = hintProp.GetString();
+        return true;
     }
 
     private static async Task<JsonDocument> MakeRequestAsync(string endpointQuery)
     {
         var doc = await FetchJsonAsync(endpointQuery, appendUserToken: true);
-        if (!IsTokenRenewRequired(doc))
+        if (!TryReadUnauthorizedHint(doc, out var hint))
             return doc;
+
+        if (IsCaptchaHint(hint))
+        {
+            doc.Dispose();
+            BeginCaptchaCooldown();
+            throw new Exception("Musixmatch token.get failed with status 401 (captcha)");
+        }
 
         doc.Dispose();
         _userToken = null;
+        _tokenExpiresUtc = DateTime.MinValue;
         await EnsureUserTokenAsync(forceRefresh: true);
         return await FetchJsonAsync(endpointQuery, appendUserToken: true);
+    }
+
+    private static string TokenCachePath()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lyrixound");
+        return Path.Combine(folder, "musixmatch_token.json");
+    }
+
+    private static void TryLoadCachedToken()
+    {
+        try
+        {
+            var path = TokenCachePath();
+            if (!File.Exists(path))
+                return;
+
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            var root = doc.RootElement;
+            var token = root.TryGetProperty("userToken", out var tokenProp) ? tokenProp.GetString() : null;
+            var expires = root.TryGetProperty("expiresUtc", out var expProp) && expProp.TryGetDateTime(out var expiresUtc)
+                ? expiresUtc
+                : DateTime.MinValue;
+            if (IsDegenerateToken(token) || DateTime.UtcNow >= expires)
+                return;
+
+            _userToken = token;
+            _tokenExpiresUtc = expires.ToUniversalTime();
+        }
+        catch
+        {
+        }
+    }
+
+    private static void TrySaveCachedToken()
+    {
+        try
+        {
+            var path = TokenCachePath();
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var json = JsonSerializer.Serialize(new { userToken = _userToken, expiresUtc = _tokenExpiresUtc });
+            File.WriteAllText(path, json);
+        }
+        catch
+        {
+        }
+    }
+
+    private static void TryDeleteCachedToken()
+    {
+        try
+        {
+            var path = TokenCachePath();
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch
+        {
+        }
     }
 
     public static async Task<JsonDocument> GetMacroSubtitlesAsync(string artist, string title)

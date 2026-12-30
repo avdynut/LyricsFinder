@@ -34,9 +34,14 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
             string matchedTitle;
             string matchedArtist;
 
+            if (MusixmatchAPI.IsCaptchaCoolingDown)
+                throw new Exception("Musixmatch is cooling down after a captcha challenge.");
+
             using (var macroDoc = await MusixmatchAPI.GetMacroSubtitlesAsync(trackInfo.Artist, trackInfo.Title))
             {
-                if (TryReadMatchedTrack(macroDoc.RootElement, out commontrackId, out mxmTrackId, out hasRichsync, out hasSubtitles, out sourceUri, out lyricsFromMacro, out subtitleFromMacro, out matchedTitle, out matchedArtist))
+                var matcherOk = TryReadMatchedTrack(macroDoc.RootElement, out commontrackId, out mxmTrackId, out hasRichsync, out hasSubtitles, out sourceUri, out lyricsFromMacro, out subtitleFromMacro, out matchedTitle, out matchedArtist);
+                var matcherHasLyrics = hasRichsync || hasSubtitles == true || !string.IsNullOrEmpty(lyricsFromMacro) || !string.IsNullOrEmpty(subtitleFromMacro);
+                if (matcherOk && matcherHasLyrics && TrackMatch.IsAcceptable(TrackMatch.Score(matchedTitle, matchedArtist, trackInfo)))
                 {
                     // Matched via macro.
                 }
