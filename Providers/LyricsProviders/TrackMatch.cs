@@ -46,6 +46,32 @@ internal static partial class TrackMatch
 
     public static bool IsAcceptable(int score) => score > 0;
 
+    /// <summary>
+    /// True when the result artist is the same name, or the query artist plus featured credits.
+    /// Rejects a different artist that merely starts with the same word, such as Queen Esther for Queen.
+    /// </summary>
+    public static bool ArtistsCompatible(string resultArtist, string queryArtist)
+    {
+        if (string.IsNullOrWhiteSpace(queryArtist))
+            return true;
+
+        var result = Normalize(resultArtist);
+        var query = Normalize(queryArtist);
+        if (string.IsNullOrEmpty(result) || string.IsNullOrEmpty(query))
+            return false;
+        if (result == query)
+            return true;
+        if (!result.StartsWith(query + " ", StringComparison.Ordinal))
+            return false;
+
+        var raw = resultArtist ?? string.Empty;
+        return raw.IndexOf(',') >= 0
+               || raw.IndexOf('&') >= 0
+               || raw.IndexOf(" feat", StringComparison.OrdinalIgnoreCase) >= 0
+               || raw.IndexOf(" ft", StringComparison.OrdinalIgnoreCase) >= 0
+               || raw.IndexOf(" featuring", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
     internal static string Normalize(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
