@@ -4,6 +4,7 @@ using NLog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace LyricsProviders
@@ -65,6 +66,25 @@ namespace LyricsProviders
             }
 
             return (new Track { Lyrics = new NoneLyric("Lyrics not found") }, failures);
+        }
+
+        public async Task CollectAllAsync(
+            TrackInfo trackInfo,
+            Func<ITrackInfoProvider, Track, Task> onProviderResult,
+            CancellationToken cancellationToken)
+        {
+            foreach (var provider in _lyricsProviders().ToList())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var track = await provider.FindTrackAsync(trackInfo);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (track.Lyrics is NoneLyric { IsProviderFailure: true } failed)
+                    _logger.Debug($"Provider {provider.DisplayName} failed: {failed.Error}");
+
+                if (onProviderResult != null)
+                    await onProviderResult(provider, track);
+            }
         }
 
         public MultiTrackInfoProvider(IEnumerable<ITrackInfoProvider> lyricsProviders)

@@ -965,6 +965,43 @@ namespace Lyrixound.Views
             SearchPanel.Visibility = isOpen ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (SearchPanel.Visibility == Visibility.Visible)
+                return;
+            if (Keyboard.Modifiers != ModifierKeys.Control)
+                return;
+            if (DataContext is not ViewModels.MainWindowViewModel viewModel)
+                return;
+
+            if (e.Key == Key.Left)
+            {
+                viewModel.MoveLyricsSource(-1);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Right)
+            {
+                viewModel.MoveLyricsSource(1);
+                e.Handled = true;
+            }
+        }
+
+        private void OnLyricsSourceButtonClick(object sender, RoutedEventArgs e)
+        {
+            LyricsSourcePopup.IsOpen = LyricsSourceButton.IsChecked == true;
+        }
+
+        private void OnLyricsSourceChoiceClick(object sender, RoutedEventArgs e)
+        {
+            LyricsSourcePopup.IsOpen = false;
+            LyricsSourceButton.IsChecked = false;
+        }
+
+        private void OnLyricsSourcePopupClosed(object sender, EventArgs e)
+        {
+            LyricsSourceButton.IsChecked = false;
+        }
+
         private void OnSearchPanelKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key != Key.Escape)

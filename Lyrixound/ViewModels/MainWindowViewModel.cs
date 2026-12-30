@@ -2,6 +2,8 @@
 using LyricsFinder.Core.LyricTypes;
 using LyricsProviders;
 using LyricsProviders.DirectoriesProvider;
+using Lyrixound.Core.Lyrics;
+using Lyrixound.Core.Localization;
 using Lyrixound.Services;
 using NLog;
 using Prism.Commands;
@@ -9,6 +11,7 @@ using Prism.Mvvm;
 using SmtcWatcher;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -45,6 +48,12 @@ namespace Lyrixound.ViewModels
         private int _searchBusy;
         private int _recognizeBusy;
         private PlayerState _playerState;
+        private readonly LyricsSourceNavigator _lyricsSources = new();
+        private readonly Dictionary<string, LyricsSearchCache> _lyricsCache = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> _pickedProviders = new(StringComparer.OrdinalIgnoreCase);
+        private CancellationTokenSource _lyricsSearchCts;
+        private string _currentLyricsCacheKey;
+        private bool _lyricsSourcesSearching;
 
         public TrackViewModel Track { get; }
 
@@ -124,6 +133,24 @@ namespace Lyrixound.ViewModels
         public ICommand OpenLyricsCommand { get; }
         public ICommand OpenWebsiteCommand { get; }
         public ICommand RecognizeSongCommand { get; }
+        public ICommand PreviousLyricsSourceCommand { get; }
+        public ICommand NextLyricsSourceCommand { get; }
+        public ICommand SelectLyricsSourceCommand { get; }
+
+        public ObservableCollection<LyricsSourceChoice> LyricsSourceChoices { get; } = new();
+
+        public bool HasMultipleLyricsSources => _lyricsSources.CanMove;
+        public bool LyricsSourcesSearching
+        {
+            get => _lyricsSourcesSearching;
+            private set => SetProperty(ref _lyricsSourcesSearching, value);
+        }
+
+        public string LyricsSourceLabel => _lyricsSources.FormatLabel(UiText.Synced, UiText.Plain);
+        public string PreviousLyricsSourceToolTip => UiText.PreviousLyricsSource;
+        public string NextLyricsSourceToolTip => UiText.NextLyricsSource;
+        public string ChooseLyricsSourceToolTip => UiText.ChooseLyricsSource + ". " + UiText.SwitchHint;
+        public string LyricsSourcesSearchingText => UiText.SearchingOtherSources;
 
         public LyricsSettingsViewModel LyricsSettings { get; }
 
@@ -165,6 +192,13 @@ namespace Lyrixound.ViewModels
                 .ObservesProperty(() => Track.Lyrics);
 
             OpenWebsiteCommand = new DelegateCommand(async () => await OpenWebsiteAsync());
+            PreviousLyricsSourceCommand = new DelegateCommand(() => MoveLyricsSource(-1), () => HasMultipleLyricsSources);
+            NextLyricsSourceCommand = new DelegateCommand(() => MoveLyricsSource(1), () => HasMultipleLyricsSources);
+            SelectLyricsSourceCommand = new DelegateCommand<LyricsSourceChoice>(choice =>
+            {
+                if (choice != null)
+                    SelectLyricsSource(choice.Index);
+            });
 
             RecognizeSongCommand = new DelegateCommand(async () => await RecognizeSongAsync(), () => !RecognizeInProgress && !SearchInProgress)
                 .ObservesProperty(() => RecognizeInProgress).ObservesProperty(() => SearchInProgress);
@@ -201,7 +235,9 @@ namespace Lyrixound.ViewModels
             }
         }
 
-        private async Task FindLyricsAsync(TrackInfo trackInfo)
+        private Task FindLyricsAsync(TrackInfo trackInfo) => FindLyricsAsync(trackInfo, forceRefresh: false);
+
+        private async Task FindLyricsAsync(TrackInfo trackInfo, bool forceRefresh)
         {
             try
             {
@@ -218,51 +254,7 @@ namespace Lyrixound.ViewModels
                     PlayerId = trackInfo.PlayerId ?? _musicWatcher.PlayerId,
                     YouTubeVideoId = trackInfo.YouTubeVideoId
                 };
-                var (foundTrack, providerFailures) = await _trackInfoProvider.FindTrackWithFailuresAsync(trackInfo);
-                ReportProviderFailures(providerFailures);
-
-                Track.ApplyLyrics(
-                    foundTrack?.Lyrics,
-                    foundTrack?.MusixmatchCommonTrackId,
-                    foundTrack?.MusixmatchTrackId);
-                SetLyricsIdentity(foundTrack);
-                LyricsSettings.SetCurrentSong(Track.Artist, Track.Title, Track.Lyrics?.Text?.Length > 0);
-                if (Track.Lyrics?.Text?.Length > 0)
-                {
-                    _logger.Debug($"Found lyrics for {foundTrack}");
-
-                    var fileName = DirectoriesTrackInfoProvider.GetFileName(_directoriesSettings.LyricsFileNamePattern, foundTrack);
-                    var lyricsDirectory = _directoriesSettings.LyricsDirectories.FirstOrDefault();
-
-                    if (!string.IsNullOrEmpty(lyricsDirectory))
-                    {
-                        string fileExtension;
-                        if (Track.Lyrics is SyncedLyric syncedLyric && syncedLyric.Type == SyncedLyricType.Lrc)
-                        {
-                            fileExtension = ".lrc";
-                        }
-                        else
-                        {
-                            fileExtension = ".txt";
-                        }
-
-                        var file = Path.Combine(lyricsDirectory, fileName + fileExtension);
-
-                        if (!File.Exists(file))
-                        {
-                            Directory.CreateDirectory(lyricsDirectory);
-                            File.WriteAllText(file, Track.Lyrics.Text);
-                            _logger.Info($"Saved {file}");
-                        }
-                    }
-
-                    ProviderName = _trackInfoProvider.CurrentProvider?.DisplayName;
-                }
-                else
-                {
-                    _logger.Debug("Lyrics not found");
-                    ProviderName = null;
-                }
+                await SearchLyricsSourcesAsync(trackInfo, forceRefresh);
             }
             catch (Exception ex)
             {
@@ -273,6 +265,279 @@ namespace Lyrixound.ViewModels
             {
                 ReleaseSearch();
             }
+        }
+
+        private async Task SearchLyricsSourcesAsync(TrackInfo trackInfo, bool forceRefresh)
+        {
+            var cacheKey = LyricsCacheKey(trackInfo);
+            _currentLyricsCacheKey = cacheKey;
+            CancelLyricsSearch();
+            _lyricsSearchCts = new CancellationTokenSource();
+            var token = _lyricsSearchCts.Token;
+
+            _lyricsSources.Reset();
+            RefreshLyricsSourceUi();
+
+            if (!forceRefresh && _lyricsCache.TryGetValue(cacheKey, out var cached) && cached.Results.Count > 0)
+            {
+                foreach (var result in cached.Results)
+                    _lyricsSources.Add(result);
+                if (_pickedProviders.TryGetValue(cacheKey, out var picked))
+                    _lyricsSources.RestoreProvider(picked);
+                ApplyCurrentLyricsSource(saveToDisk: false);
+                return;
+            }
+
+            var failures = new List<(string Provider, string Error)>();
+            var collected = new List<LyricsSourceResult>();
+            var saved = false;
+            var firstResultShown = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            LyricsSourcesSearching = true;
+
+            var collectTask = CollectLyricsSourcesAsync(
+                trackInfo,
+                cacheKey,
+                token,
+                failures,
+                collected,
+                () => saved,
+                () => saved = true,
+                firstResultShown);
+
+            await Task.WhenAny(firstResultShown.Task, collectTask);
+            if (collectTask.IsFaulted)
+                await collectTask;
+        }
+
+        private async Task CollectLyricsSourcesAsync(
+            TrackInfo trackInfo,
+            string cacheKey,
+            CancellationToken token,
+            List<(string Provider, string Error)> failures,
+            List<LyricsSourceResult> collected,
+            Func<bool> isSaved,
+            Action markSaved,
+            TaskCompletionSource<bool> firstResultShown)
+        {
+            try
+            {
+                await _trackInfoProvider.CollectAllAsync(trackInfo, (provider, track) =>
+                {
+                    if (token.IsCancellationRequested || cacheKey != _currentLyricsCacheKey)
+                        return Task.CompletedTask;
+
+                    if (track.Lyrics is NoneLyric { IsProviderFailure: true } failed)
+                        failures.Add((provider.DisplayName, failed.Error));
+
+                    var result = ToSourceResult(provider.DisplayName, track);
+                    if (result == null)
+                        return Task.CompletedTask;
+
+                    collected.Add(result);
+                    RunOnUi(() =>
+                    {
+                        if (token.IsCancellationRequested || cacheKey != _currentLyricsCacheKey)
+                            return;
+
+                        if (_lyricsSources.Add(result))
+                        {
+                            if (_pickedProviders.TryGetValue(cacheKey, out var picked))
+                                _lyricsSources.RestoreProvider(picked);
+
+                            ApplyCurrentLyricsSource(saveToDisk: !isSaved());
+                            if (Track.Lyrics?.Text?.Length > 0)
+                                markSaved();
+                            RefreshLyricsSourceUi();
+
+                            if (_lyricsSources.Current?.IsSynced == true)
+                                firstResultShown.TrySetResult(true);
+                        }
+                    });
+
+                    return Task.CompletedTask;
+                }, token);
+            }
+            catch (OperationCanceledException)
+            {
+                firstResultShown.TrySetCanceled();
+                return;
+            }
+            finally
+            {
+                if (cacheKey == _currentLyricsCacheKey)
+                    LyricsSourcesSearching = false;
+            }
+
+            if (token.IsCancellationRequested || cacheKey != _currentLyricsCacheKey)
+            {
+                firstResultShown.TrySetCanceled();
+                return;
+            }
+
+            RunOnUi(() =>
+            {
+                if (token.IsCancellationRequested || cacheKey != _currentLyricsCacheKey)
+                    return;
+
+                ReportProviderFailures(failures);
+                _lyricsCache[cacheKey] = new LyricsSearchCache(collected.ToList());
+
+                if (_lyricsSources.Current == null)
+                {
+                    Track.ApplyLyrics(new NoneLyric("Lyrics not found"), null, null);
+                    SetLyricsIdentity(null);
+                    LyricsSettings.SetCurrentSong(Track.Artist, Track.Title, false);
+                    ProviderName = null;
+                    _logger.Debug("Lyrics not found");
+                }
+
+                RefreshLyricsSourceUi();
+            });
+            firstResultShown.TrySetResult(true);
+        }
+
+        private static void RunOnUi(Action action)
+        {
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
+                dispatcher.Invoke(action);
+            else
+                action();
+        }
+
+        private void ApplyCurrentLyricsSource(bool saveToDisk)
+        {
+            var current = _lyricsSources.Current;
+            if (current == null)
+                return;
+
+            ILyric lyrics = current.IsSynced
+                ? new SyncedLyric(current.Text, SyncedLyricType.Lrc) { Source = current.Source }
+                : new UnsyncedLyric(current.Text) { Source = current.Source };
+
+            Track.ApplyLyrics(lyrics, current.MusixmatchCommonTrackId, current.MusixmatchTrackId);
+            var identity = new Track
+            {
+                Title = string.IsNullOrWhiteSpace(current.Title) ? Track.Title : current.Title,
+                Artist = string.IsNullOrWhiteSpace(current.Artist) ? Track.Artist : current.Artist,
+                Lyrics = lyrics
+            };
+            SetLyricsIdentity(identity);
+            LyricsSettings.SetCurrentSong(Track.Artist, Track.Title, true);
+            ProviderName = current.Provider;
+            _logger.Debug($"Showing lyrics from {current.Provider}");
+
+            if (!saveToDisk)
+                return;
+
+            var foundTrack = new Track
+            {
+                Artist = identity.Artist,
+                Title = identity.Title,
+                Lyrics = lyrics
+            };
+            var fileName = DirectoriesTrackInfoProvider.GetFileName(_directoriesSettings.LyricsFileNamePattern, foundTrack);
+            var lyricsDirectory = _directoriesSettings.LyricsDirectories.FirstOrDefault();
+            if (string.IsNullOrEmpty(lyricsDirectory))
+                return;
+
+            var fileExtension = lyrics is SyncedLyric ? ".lrc" : ".txt";
+            var file = Path.Combine(lyricsDirectory, fileName + fileExtension);
+            if (File.Exists(file))
+                return;
+
+            Directory.CreateDirectory(lyricsDirectory);
+            File.WriteAllText(file, lyrics.Text);
+            _logger.Info($"Saved {file}");
+        }
+
+        public void MoveLyricsSource(int delta)
+        {
+            if (!_lyricsSources.Move(delta))
+                return;
+
+            RememberLyricsPick();
+            ApplyCurrentLyricsSource(saveToDisk: false);
+            RefreshLyricsSourceUi();
+        }
+
+        private void SelectLyricsSource(int index)
+        {
+            if (!_lyricsSources.Select(index))
+                return;
+
+            RememberLyricsPick();
+            ApplyCurrentLyricsSource(saveToDisk: false);
+            RefreshLyricsSourceUi();
+        }
+
+        private void RememberLyricsPick()
+        {
+            if (!string.IsNullOrEmpty(_currentLyricsCacheKey) && _lyricsSources.Current != null)
+                _pickedProviders[_currentLyricsCacheKey] = _lyricsSources.Current.Provider;
+        }
+
+        private void RefreshLyricsSourceUi()
+        {
+            LyricsSourceChoices.Clear();
+            for (var i = 0; i < _lyricsSources.Count; i++)
+            {
+                var result = _lyricsSources.Results[i];
+                var kind = result.IsSynced ? UiText.Synced : UiText.Plain;
+                LyricsSourceChoices.Add(new LyricsSourceChoice(
+                    i,
+                    $"{result.Provider} · {kind} · {result.LineCount} {UiText.Lines}",
+                    i == _lyricsSources.Index));
+            }
+
+            RaisePropertyChanged(nameof(LyricsSourceLabel));
+            RaisePropertyChanged(nameof(HasMultipleLyricsSources));
+            RaisePropertyChanged(nameof(PreviousLyricsSourceToolTip));
+            RaisePropertyChanged(nameof(NextLyricsSourceToolTip));
+            RaisePropertyChanged(nameof(ChooseLyricsSourceToolTip));
+            (PreviousLyricsSourceCommand as DelegateCommand)?.RaiseCanExecuteChanged();
+            (NextLyricsSourceCommand as DelegateCommand)?.RaiseCanExecuteChanged();
+        }
+
+        private static LyricsSourceResult ToSourceResult(string provider, Track track)
+        {
+            if (track?.Lyrics == null || track.Lyrics is NoneLyric || string.IsNullOrWhiteSpace(track.Lyrics.Text))
+                return null;
+
+            var synced = track.Lyrics is SyncedLyric;
+            var lineCount = synced
+                ? LrcParser.Parse(track.Lyrics.Text).Count
+                : LyricText.SplitLines(track.Lyrics.Text).Count(line => !string.IsNullOrWhiteSpace(line));
+
+            return new LyricsSourceResult
+            {
+                Provider = provider,
+                Text = track.Lyrics.Text,
+                IsSynced = synced,
+                LineCount = lineCount,
+                Source = track.Lyrics.Source,
+                MusixmatchCommonTrackId = track.MusixmatchCommonTrackId,
+                MusixmatchTrackId = track.MusixmatchTrackId,
+                Title = track.Title,
+                Artist = track.Artist
+            };
+        }
+
+        private static string LyricsCacheKey(TrackInfo trackInfo) =>
+            $"{trackInfo.Artist}|{trackInfo.Title}|{trackInfo.Duration}|{trackInfo.PlayerId}|{trackInfo.YouTubeVideoId}";
+
+        private void CancelLyricsSearch()
+        {
+            try
+            {
+                _lyricsSearchCts?.Cancel();
+                _lyricsSearchCts?.Dispose();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+
+            _lyricsSearchCts = null;
         }
 
         private void ReportProviderFailures(IEnumerable<(string Provider, string Error)> failures)
@@ -364,6 +629,7 @@ namespace Lyrixound.ViewModels
                 _logger.Debug($"Track changed {_musicWatcher.PlayerId} - {_musicWatcher.PlayerState}");
 
                 TrackSession++;
+                CancelLyricsSearch();
                 PlayerName = _musicWatcher.PlayerId;
                 ApplyCleanedTrackInfo(track.Artist, track.Title);
                 RememberPlayingTrack();
@@ -465,7 +731,7 @@ namespace Lyrixound.ViewModels
                 Title = Track.Title,
                 PlayerId = _musicWatcher.PlayerId
             };
-            await FindLyricsAsync(trackInfo);
+            await FindLyricsAsync(trackInfo, forceRefresh: true);
             SetShowPlayingThumbnail(IsPlayingTrack(trackInfo) || !(Track.Lyrics?.Text?.Length > 0));
         }
 
@@ -687,6 +953,7 @@ namespace Lyrixound.ViewModels
 
         public void Dispose()
         {
+            CancelLyricsSearch();
             _progressTimer?.Stop();
 
             if (_musicWatcher != null)
@@ -698,5 +965,29 @@ namespace Lyrixound.ViewModels
                 _musicWatcher.Dispose();
             }
         }
+    }
+
+    public sealed class LyricsSourceChoice
+    {
+        public LyricsSourceChoice(int index, string label, bool isSelected)
+        {
+            Index = index;
+            Label = label;
+            IsSelected = isSelected;
+        }
+
+        public int Index { get; }
+        public string Label { get; }
+        public bool IsSelected { get; }
+    }
+
+    internal sealed class LyricsSearchCache
+    {
+        public LyricsSearchCache(IReadOnlyList<LyricsSourceResult> results)
+        {
+            Results = results;
+        }
+
+        public IReadOnlyList<LyricsSourceResult> Results { get; }
     }
 }
