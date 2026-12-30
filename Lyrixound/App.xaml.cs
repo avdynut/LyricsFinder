@@ -1,9 +1,14 @@
 ﻿using LyricsFinder.Core.LyricTypes;
 using LyricsProviders;
+using LyricsProviders.BetterLyrics;
 using LyricsProviders.DirectoriesProvider;
+using LyricsProviders.KuGou;
+using LyricsProviders.Limusic;
 using LyricsProviders.LrcLib;
+using LyricsProviders.LrcRed;
 using LyricsProviders.LyricsOvh;
 using LyricsProviders.MusixMatch;
+using LyricsProviders.YouTubeCaptions;
 using Lyrixound.Configuration;
 using Lyrixound.Core.Rating;
 using Lyrixound.Services;
@@ -175,8 +180,13 @@ namespace Lyrixound
             containerRegistry
                 .Register<ITrackInfoProvider, DirectoriesTrackInfoProvider>(DirectoriesTrackInfoProvider.Name)
                 .Register<ITrackInfoProvider, LrcLibTrackInfoProvider>(LrcLibTrackInfoProvider.Name)
+                .Register<ITrackInfoProvider, LrcRedTrackInfoProvider>(LrcRedTrackInfoProvider.Name)
+                .Register<ITrackInfoProvider, BetterLyricsTrackInfoProvider>(BetterLyricsTrackInfoProvider.Name)
+                .Register<ITrackInfoProvider, KuGouTrackInfoProvider>(KuGouTrackInfoProvider.Name)
                 .Register<ITrackInfoProvider, MusixmatchTrackInfoProvider>(MusixmatchTrackInfoProvider.Name)
-                .Register<ITrackInfoProvider, LyricsOvhTrackInfoProvider>(LyricsOvhTrackInfoProvider.Name);
+                .Register<ITrackInfoProvider, LyricsOvhTrackInfoProvider>(LyricsOvhTrackInfoProvider.Name)
+                .Register<ITrackInfoProvider, LimusicTrackInfoProvider>(LimusicTrackInfoProvider.Name)
+                .Register<ITrackInfoProvider, YouTubeCaptionsTrackInfoProvider>(YouTubeCaptionsTrackInfoProvider.Name);
 
             var providersByName = new Dictionary<string, ITrackInfoProvider>();
             foreach (var provider in settings.LyricsProviders)

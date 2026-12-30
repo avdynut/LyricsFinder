@@ -1,7 +1,12 @@
-﻿using LyricsProviders.DirectoriesProvider;
+﻿using LyricsProviders.BetterLyrics;
+using LyricsProviders.DirectoriesProvider;
+using LyricsProviders.KuGou;
+using LyricsProviders.Limusic;
 using LyricsProviders.LrcLib;
+using LyricsProviders.LrcRed;
 using LyricsProviders.LyricsOvh;
 using LyricsProviders.MusixMatch;
+using LyricsProviders.YouTubeCaptions;
 using Newtonsoft.Json;
 using Nucs.JsonSettings;
 using Nucs.JsonSettings.Autosave;
@@ -19,8 +24,13 @@ namespace Lyrixound.Configuration
         [
             new Element(DirectoriesTrackInfoProvider.Name, isEnabled: true),
             new Element(LrcLibTrackInfoProvider.Name, isEnabled: true),
+            new Element(LrcRedTrackInfoProvider.Name, isEnabled: true),
+            new Element(BetterLyricsTrackInfoProvider.Name, isEnabled: true),
+            new Element(KuGouTrackInfoProvider.Name, isEnabled: true),
             new Element(MusixmatchTrackInfoProvider.Name, isEnabled: true),
             new Element(LyricsOvhTrackInfoProvider.Name, isEnabled: true),
+            new Element(LimusicTrackInfoProvider.Name, isEnabled: true),
+            new Element(YouTubeCaptionsTrackInfoProvider.Name, isEnabled: true),
         ];
 
         public override string FileName { get; set; }
