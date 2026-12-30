@@ -53,8 +53,19 @@ namespace Lyrixound.ViewModels
             set
             {
                 _track.Lyrics = value;
+                var dispatcher = Application.Current?.Dispatcher;
+                if (dispatcher != null && !dispatcher.CheckAccess())
+                {
+                    dispatcher.Invoke(() =>
+                    {
+                        RaisePropertyChanged();
+                        UpdateLyricLines();
+                    });
+                    return;
+                }
+
                 RaisePropertyChanged();
-                Application.Current.Dispatcher.BeginInvoke(() => UpdateLyricLines());
+                dispatcher?.BeginInvoke(() => UpdateLyricLines());
             }
         }
 

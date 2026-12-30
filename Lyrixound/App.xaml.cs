@@ -61,6 +61,9 @@ namespace Lyrixound
 
         public App()
         {
+            AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+            TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+
 #if PORTABLE
             _dataFolder = AppDomain.CurrentDomain.BaseDirectory;
 #else
@@ -290,8 +293,20 @@ namespace Lyrixound
 
         private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
-            _logger.Fatal(e.Exception, "Unhandled error");
+            _logger.Fatal(e.Exception, "Unhandled dispatcher error");
             e.Handled = true;
+        }
+
+        private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
+        {
+            var exception = e.ExceptionObject as Exception;
+            _logger.Fatal(exception, "Unhandled domain error. Terminating={isTerminating}", e.IsTerminating);
+        }
+
+        private void OnUnobservedTaskException(object sender, UnobservedTaskExceptionEventArgs e)
+        {
+            _logger.Error(e.Exception, "Unobserved task error");
+            e.SetObserved();
         }
     }
 }
