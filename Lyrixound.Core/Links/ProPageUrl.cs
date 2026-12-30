@@ -1,3 +1,4 @@
+using Lyrixound.Core.Paywall;
 using System;
 
 namespace Lyrixound.Core.Links;
@@ -10,10 +11,27 @@ public static class ProPageUrl
     {
         var content = string.IsNullOrWhiteSpace(source) ? "unknown" : source.Trim();
         var placement = string.IsNullOrWhiteSpace(medium) ? "app" : medium.Trim();
-        return BaseUrl
+        var url = BaseUrl
             + "?utm_source=app"
             + "&utm_medium=" + Uri.EscapeDataString(placement)
             + "&utm_campaign=pro"
             + "&utm_content=" + Uri.EscapeDataString(content);
+
+        var anchor = AnchorFor(content);
+        return string.IsNullOrEmpty(anchor) ? url : url + "#" + anchor;
+    }
+
+    public static string AnchorFor(string source)
+    {
+        if (string.Equals(source, PaywallSources.Translation, StringComparison.Ordinal))
+            return "translation";
+
+        if (PaywallSources.IsClickThrough(source))
+            return "click-through";
+
+        if (string.Equals(source, PaywallSources.Preset, StringComparison.Ordinal))
+            return "styles";
+
+        return null;
     }
 }

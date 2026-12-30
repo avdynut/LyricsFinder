@@ -27,4 +27,27 @@ public class PaywallCopyAndUrlTests
         StringAssert.Contains(url, "utm_campaign=pro");
         StringAssert.Contains(url, "utm_content=translation");
     }
+
+    [TestMethod]
+    [DataRow(PaywallSources.Translation, "#translation")]
+    [DataRow(PaywallSources.ClickThroughTray, "#click-through")]
+    [DataRow(PaywallSources.ClickThroughSettings, "#click-through")]
+    [DataRow(PaywallSources.Preset, "#styles")]
+    [DataRow(PaywallSources.Settings, null)]
+    [DataRow(PaywallSources.Tray, null)]
+    [DataRow(PaywallSources.RatingReminder, null)]
+    public void ProPageUrl_DeepLinksByTrigger(string source, string fragment)
+    {
+        var url = ProPageUrl.For("paywall", source);
+
+        StringAssert.Contains(url, "utm_content=" + source);
+        if (fragment == null)
+        {
+            Assert.IsFalse(url.Contains('#'));
+            return;
+        }
+
+        StringAssert.EndsWith(url, fragment);
+        Assert.IsTrue(url.IndexOf('?') < url.IndexOf('#'));
+    }
 }
