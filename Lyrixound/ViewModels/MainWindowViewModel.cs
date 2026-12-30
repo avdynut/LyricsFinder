@@ -180,7 +180,7 @@ namespace Lyrixound.ViewModels
             _musicWatcher.PlayerStateChanged += OnPlayerStateChanged;
             ApplyPlayerState(_musicWatcher.PlayerState);
 
-            if (_musicWatcher.Track != null && !string.IsNullOrWhiteSpace(_musicWatcher.Track.Title))
+            if (_musicWatcher.Track != null && TrackMetadata.IsSearchable(_musicWatcher.Track.Title))
             {
                 _ = HandleTrackChangedAsync(_musicWatcher.Track);
             }
@@ -214,7 +214,7 @@ namespace Lyrixound.ViewModels
                     return;
 
                 var track = _musicWatcher.Track;
-                if (string.IsNullOrWhiteSpace(track?.Title))
+                if (!TrackMetadata.IsSearchable(track?.Title))
                 {
                     _logger.Debug("No current track in media controls");
                     return;
@@ -243,6 +243,12 @@ namespace Lyrixound.ViewModels
             {
                 HoldSearch();
                 ProviderName = null;
+                if (!TrackMetadata.IsSearchable(trackInfo.Title))
+                {
+                    _logger.Debug("Skipping lyrics search for placeholder title");
+                    return;
+                }
+
                 var duration = DurationForLyricsSearch(trackInfo);
                 ApplyCleanedTrackInfo(trackInfo.Artist, trackInfo.Title);
                 trackInfo = new TrackInfo
@@ -364,8 +370,11 @@ namespace Lyrixound.ViewModels
             }
             finally
             {
-                if (cacheKey == _currentLyricsCacheKey)
-                    LyricsSourcesSearching = false;
+                RunOnUi(() =>
+                {
+                    if (cacheKey == _currentLyricsCacheKey)
+                        LyricsSourcesSearching = false;
+                });
             }
 
             if (token.IsCancellationRequested || cacheKey != _currentLyricsCacheKey)
@@ -403,6 +412,15 @@ namespace Lyrixound.ViewModels
                 dispatcher.Invoke(action);
             else
                 action();
+        }
+
+        private static Task RunOnUiAsync(Func<Task> action)
+        {
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
+                return dispatcher.InvokeAsync(action).Task.Unwrap();
+
+            return action();
         }
 
         private void ApplyCurrentLyricsSource(bool saveToDisk)
@@ -617,8 +635,10 @@ namespace Lyrixound.ViewModels
                 RecognizeInProgress = false;
         }
 
-        private async void OnWatcherTrackChanged(object sender, Track track) =>
-            await HandleTrackChangedAsync(track);
+        private async void OnWatcherTrackChanged(object sender, Track track)
+        {
+            await RunOnUiAsync(() => HandleTrackChangedAsync(track));
+        }
 
         private async Task HandleTrackChangedAsync(Track track)
         {
@@ -631,6 +651,18 @@ namespace Lyrixound.ViewModels
                 TrackSession++;
                 CancelLyricsSearch();
                 PlayerName = _musicWatcher.PlayerId;
+
+                if (!TrackMetadata.IsSearchable(track?.Title))
+                {
+                    _logger.Debug("Ignoring placeholder track title");
+                    Track.ApplyLyrics(null, null, null);
+                    SetLyricsIdentity(null);
+                    LyricsSettings.SetCurrentSong(null, null, false);
+                    ProviderName = null;
+                    RefreshLyricsSourceUi();
+                    return;
+                }
+
                 ApplyCleanedTrackInfo(track.Artist, track.Title);
                 RememberPlayingTrack();
                 SetShowPlayingThumbnail(true);
@@ -676,11 +708,12 @@ namespace Lyrixound.ViewModels
 
         private void OnTrackProgressChanged(TimeSpan progress, DateTimeOffset lastUpdatedTime)
         {
-            // Store the last known position from SMTC
-            _lastKnownPosition = progress;
-            _lastPositionUpdateTime = lastUpdatedTime;
-            Track.CurrentPosition = progress;
-            //_logger.Info($"Track progress: {progress}");
+            RunOnUi(() =>
+            {
+                _lastKnownPosition = progress;
+                _lastPositionUpdateTime = lastUpdatedTime;
+                Track.CurrentPosition = progress;
+            });
         }
 
         private void OnPlayerStateChanged(object sender, PlayerState state)
@@ -787,10 +820,13 @@ namespace Lyrixound.ViewModels
 
         private void OnThumbnailChanged(object thumbnail)
         {
-            if (thumbnail == null || DateTime.UtcNow > _thumbnailRefreshUntilUtc)
-                return;
+            RunOnUi(() =>
+            {
+                if (thumbnail == null || DateTime.UtcNow > _thumbnailRefreshUntilUtc)
+                    return;
 
-            _ = LoadThumbnailAsync(thumbnail, _thumbnailGeneration, keepCurrent: true);
+                _ = LoadThumbnailAsync(thumbnail, _thumbnailGeneration, keepCurrent: true);
+            });
         }
 
         private void LoadThumbnail(object thumbnail)
