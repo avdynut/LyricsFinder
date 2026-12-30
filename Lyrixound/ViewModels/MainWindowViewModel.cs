@@ -209,7 +209,15 @@ namespace Lyrixound.ViewModels
                 ProviderName = null;
                 var duration = DurationForLyricsSearch(trackInfo);
                 ApplyCleanedTrackInfo(trackInfo.Artist, trackInfo.Title);
-                trackInfo = new TrackInfo { Artist = Track.Artist, Title = Track.Title, Duration = duration };
+                trackInfo = new TrackInfo
+                {
+                    Artist = Track.Artist,
+                    Title = Track.Title,
+                    Album = trackInfo.Album,
+                    Duration = duration,
+                    PlayerId = trackInfo.PlayerId ?? _musicWatcher.PlayerId,
+                    YouTubeVideoId = trackInfo.YouTubeVideoId
+                };
                 var (foundTrack, providerFailures) = await _trackInfoProvider.FindTrackWithFailuresAsync(trackInfo);
                 ReportProviderFailures(providerFailures);
 
@@ -379,7 +387,13 @@ namespace Lyrixound.ViewModels
                     _logger.Info($"Metadata search found no lyrics, trying recognized: {recognized.Artist} - {recognized.Title}");
                     ApplyCleanedTrackInfo(recognized.Artist, recognized.Title);
                     RememberPlayingTrack();
-                    await FindLyricsAsync(new TrackInfo { Artist = Track.Artist, Title = Track.Title });
+                    await FindLyricsAsync(new TrackInfo
+                    {
+                        Artist = Track.Artist,
+                        Title = Track.Title,
+                        PlayerId = _musicWatcher.PlayerId,
+                        YouTubeVideoId = YouTubePlayback.TryExtractVideoId(recognized.YouTubeUrl)
+                    });
                 }
             }
             catch (Exception ex)
@@ -445,7 +459,12 @@ namespace Lyrixound.ViewModels
             }
 
             ApplyCleanedTrackInfo(Track.Artist, Track.Title);
-            var trackInfo = new TrackInfo { Artist = Track.Artist, Title = Track.Title };
+            var trackInfo = new TrackInfo
+            {
+                Artist = Track.Artist,
+                Title = Track.Title,
+                PlayerId = _musicWatcher.PlayerId
+            };
             await FindLyricsAsync(trackInfo);
             SetShowPlayingThumbnail(IsPlayingTrack(trackInfo) || !(Track.Lyrics?.Text?.Length > 0));
         }

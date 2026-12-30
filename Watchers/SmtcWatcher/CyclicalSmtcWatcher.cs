@@ -94,7 +94,8 @@ namespace SmtcWatcher
                     Album = mp.AlbumTitle,
                     Genres = mp.Genres,
                     Thumbnail = mp.Thumbnail,
-                    Duration = TryGetTrackDuration()
+                    Duration = TryGetTrackDuration(),
+                    PlayerId = PlayerId
                 };
 
                 if (Track != null && Track.Equals(next))

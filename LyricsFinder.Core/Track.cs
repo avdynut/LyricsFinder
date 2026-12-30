@@ -25,6 +25,8 @@ namespace LyricsFinder.Core
             Title = trackInfo.Title;
             Album = trackInfo.Album;
             Duration = trackInfo.Duration;
+            PlayerId = trackInfo.PlayerId;
+            YouTubeVideoId = trackInfo.YouTubeVideoId;
         }
 
         public override bool Equals(object obj)
@@ -61,7 +63,15 @@ namespace LyricsFinder.Core
 
         public TrackInfo ToTrackInfo()
         {
-            return new TrackInfo { Title = Title, Artist = Artist, Album = Album, Duration = Duration };
+            return new TrackInfo
+            {
+                Title = Title,
+                Artist = Artist,
+                Album = Album,
+                Duration = Duration,
+                PlayerId = PlayerId,
+                YouTubeVideoId = YouTubeVideoId
+            };
         }
     }
 }

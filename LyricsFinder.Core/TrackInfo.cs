@@ -14,6 +14,16 @@ namespace LyricsFinder.Core
         /// </summary>
         public TimeSpan? Duration { get; set; }
 
+        /// <summary>
+        /// SMTC <c>SourceAppUserModelId</c> of the player, when the track came from the watcher.
+        /// </summary>
+        public string PlayerId { get; set; }
+
+        /// <summary>
+        /// YouTube video id when the playing source is YouTube or a recognition result included one.
+        /// </summary>
+        public string YouTubeVideoId { get; set; }
+
         public override string ToString() => $"{Artist} - {Title}";
     }
 }
