@@ -153,6 +153,11 @@ namespace Lyrixound.ViewModels
             _musicWatcher.PlayerStateChanged += OnPlayerStateChanged;
             ApplyPlayerState(_musicWatcher.PlayerState);
 
+            if (_musicWatcher.Track != null && !string.IsNullOrWhiteSpace(_musicWatcher.Track.Title))
+            {
+                _ = HandleTrackChangedAsync(_musicWatcher.Track);
+            }
+
             FindLyricsCommand = new DelegateCommand(async () => await FindLyricsAsync(), CanFindLyrics)
                 .ObservesProperty(() => SearchInProgress).ObservesProperty(() => RecognizeInProgress);
 
@@ -213,6 +218,7 @@ namespace Lyrixound.ViewModels
                     foundTrack?.MusixmatchCommonTrackId,
                     foundTrack?.MusixmatchTrackId);
                 SetLyricsIdentity(foundTrack);
+                LyricsSettings.SetCurrentSong(Track.Artist, Track.Title, Track.Lyrics?.Text?.Length > 0);
                 if (Track.Lyrics?.Text?.Length > 0)
                 {
                     _logger.Debug($"Found lyrics for {foundTrack}");
@@ -338,7 +344,10 @@ namespace Lyrixound.ViewModels
                 RecognizeInProgress = false;
         }
 
-        private async void OnWatcherTrackChanged(object sender, Track track)
+        private async void OnWatcherTrackChanged(object sender, Track track) =>
+            await HandleTrackChangedAsync(track);
+
+        private async Task HandleTrackChangedAsync(Track track)
         {
             HoldSearch();
             HoldRecognize();
@@ -353,6 +362,7 @@ namespace Lyrixound.ViewModels
                 SetShowPlayingThumbnail(true);
                 Track.ApplyLyrics(track.Lyrics, null, null);
                 SetLyricsIdentity(null);
+                LyricsSettings.SetCurrentSong(Track.Artist, Track.Title, false);
                 LoadThumbnail(track.Thumbnail);
 
                 var searchTask = FindLyricsAsync(track.ToTrackInfo());

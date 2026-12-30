@@ -38,6 +38,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LyricsFinder.Core\LyricsFinder.Core.csproj" />
+    <ProjectReference Include="..\Lyrixound.Core\Lyrixound.Core.csproj" />
     <ProjectReference Include="..\Providers\LyricsProviders\LyricsProviders.csproj" />
     <ProjectReference Include="..\Watchers\SmtcWatcher\SmtcWatcher.csproj" />
     <ProjectReference Include="..\ShazamIO\ShazamIO.csproj" />
@@ -56,6 +57,11 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
   </ItemGroup>
+
+  <Target Name="RequireGaSecret" BeforeTargets="CoreCompile" Condition="'$(Configuration)' != 'Debug'">
+    <Error Condition="'$(LYRIXOUND_GA_API_SECRET)' == ''"
+           Text="LYRIXOUND_GA_API_SECRET is required for Release and ReleasePortable builds." />
+  </Target>
 
   <Target Name="GenerateGaSecrets" BeforeTargets="CoreCompile">
     <PropertyGroup>

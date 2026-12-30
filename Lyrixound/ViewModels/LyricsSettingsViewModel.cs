@@ -1,4 +1,6 @@
 ﻿using Lyrixound.Configuration;
+using Lyrixound.Core.Paywall;
+using Lyrixound.Core.Preview;
 using Lyrixound.Services;
 using Lyrixound.Views;
 using MaterialDesignThemes.Wpf;
@@ -17,11 +19,17 @@ namespace Lyrixound.ViewModels
     public class LyricsSettingsViewModel : BindableBase
     {
         private readonly LyricsSettings _lyricsSettings;
+        private readonly Settings _settings;
         private readonly ThemeService _themeService;
         private readonly ILicenseService _licenseService;
         private readonly ILicenseAnalytics _licenseAnalytics;
+        private readonly ProPreviewPolicy _preview = new();
         private bool _applyingPreset;
         private bool _pointerOverLyrics;
+        private string _currentSongKey;
+        private TranslationDisplayMode _previewTranslationMode = TranslationDisplayMode.Off;
+        private string _previewPresetName;
+        private AppearanceSnapshot _appearanceBeforeStylePreview;
 
         public double FontSize
         {
@@ -172,23 +180,35 @@ namespace Lyrixound.ViewModels
 
         public TranslationDisplayMode TranslationDisplay
         {
-            get => _licenseService.IsPro ? _lyricsSettings.TranslationDisplay : TranslationDisplayMode.Off;
+            get
+            {
+                if (_licenseService.IsPro)
+                    return _lyricsSettings.TranslationDisplay;
+                if (IsTranslationPreviewActive)
+                    return _previewTranslationMode;
+                return TranslationDisplayMode.Off;
+            }
             set
             {
+                if (!_licenseService.IsPro && value == TranslationDisplayMode.Off && IsTranslationPreviewActive)
+                {
+                    EndTranslationPreview("turned_off");
+                    return;
+                }
+
                 if (value != TranslationDisplayMode.Off && !_licenseService.IsPro)
                 {
-                    ShowPaywall("translation");
+                    if (TryStartTranslationPreview(value))
+                        return;
+
+                    ShowPaywall(PaywallSources.Translation);
                     if (_licenseService.IsPro)
                     {
                         _lyricsSettings.TranslationDisplay = value;
-                        RaisePropertyChanged();
-                        RaisePropertyChanged(nameof(ShowTranslationLayout));
-                        RaisePropertyChanged(nameof(TranslationRevealed));
+                        RaiseTranslationProperties();
                         return;
                     }
 
-                    // The combo applies the click before this setter returns, and ignores a
-                    // property change raised from inside that update. Refresh after it finishes.
                     Dispatcher.CurrentDispatcher.BeginInvoke(
                         () => RaisePropertyChanged(nameof(TranslationDisplay)),
                         DispatcherPriority.Background);
@@ -202,9 +222,7 @@ namespace Lyrixound.ViewModels
                 }
 
                 _lyricsSettings.TranslationDisplay = value;
-                RaisePropertyChanged();
-                RaisePropertyChanged(nameof(ShowTranslationLayout));
-                RaisePropertyChanged(nameof(TranslationRevealed));
+                RaiseTranslationProperties();
             }
         }
 
@@ -225,12 +243,23 @@ namespace Lyrixound.ViewModels
         }
 
         public bool ShowTranslationLayout =>
-            _licenseService.IsPro && _lyricsSettings.TranslationDisplay != TranslationDisplayMode.Off;
+            (_licenseService.IsPro && _lyricsSettings.TranslationDisplay != TranslationDisplayMode.Off)
+            || IsTranslationPreviewActive;
 
         public bool TranslationRevealed
         {
             get
             {
+                if (IsTranslationPreviewActive)
+                {
+                    return _previewTranslationMode switch
+                    {
+                        TranslationDisplayMode.Always => true,
+                        TranslationDisplayMode.OnHover => _pointerOverLyrics,
+                        _ => true
+                    };
+                }
+
                 if (!_licenseService.IsPro)
                     return false;
 
@@ -244,6 +273,25 @@ namespace Lyrixound.ViewModels
         }
 
         public bool ShowTranslationProBadge => !_licenseService.IsPro;
+
+        public bool CanPreviewTranslation =>
+            !_licenseService.IsPro
+            && !IsTranslationPreviewActive
+            && _preview.CanStartTranslationPreview(_currentSongKey);
+
+        public bool IsTranslationPreviewActive =>
+            !_licenseService.IsPro
+            && !string.IsNullOrEmpty(_preview.ActiveTranslationSongKey)
+            && string.Equals(_preview.ActiveTranslationSongKey, _currentSongKey, StringComparison.Ordinal);
+
+        public bool ShowTranslationPreviewHint => IsTranslationPreviewActive;
+
+        public bool IsStylePreviewActive => !_licenseService.IsPro && _preview.StylePreviewActive;
+
+        public string StylePreviewHint =>
+            string.IsNullOrWhiteSpace(_previewPresetName)
+                ? null
+                : $"Previewing the {_previewPresetName} style. Unlock Pro to keep it.";
 
         public void SetPointerOverLyrics(bool over)
         {
@@ -265,31 +313,83 @@ namespace Lyrixound.ViewModels
 
         public ICommand ApplyPresetCommand { get; }
 
+        public ICommand PreviewTranslationCommand { get; }
+
+        public ICommand UnlockProFromPreviewCommand { get; }
+
         public Dictionary<TextAlignment, PackIconKind> TextAlignments { get; } = new Dictionary<TextAlignment, PackIconKind>
         {
             { TextAlignment.Left, PackIconKind.FormatAlignLeft },
             { TextAlignment.Center, PackIconKind.FormatAlignCenter },
             { TextAlignment.Right, PackIconKind.FormatAlignRight },
-            //{ TextAlignment.Justify, PackIconKind.FormatAlignJustify }
         };
 
         public LyricsSettingsViewModel(
             LyricsSettings lyricsSettings,
+            Settings settings,
             ThemeService themeService,
             ILicenseService licenseService,
             ILicenseAnalytics licenseAnalytics)
         {
             _lyricsSettings = lyricsSettings;
+            _settings = settings;
             _themeService = themeService;
             _licenseService = licenseService;
             _licenseAnalytics = licenseAnalytics;
+            _preview.FirstLyricsShown = settings.FirstLyricsShown;
+            _preview.TranslationPreviewSongsUsed = settings.TranslationPreviewSongsUsed;
             ApplyPresetCommand = new DelegateCommand<LyricsStylePreset>(ApplyPreset);
+            PreviewTranslationCommand = new DelegateCommand(PreviewTranslationForCurrentSong, () => CanPreviewTranslation)
+                .ObservesProperty(() => CanPreviewTranslation);
+            UnlockProFromPreviewCommand = new DelegateCommand(UnlockFromPreview);
             TranslationLanguages = BuildTranslationLanguages(lyricsSettings.TranslationLanguage);
             _themeService.ThemeChanged += (_, _) => OnThemeChanged();
             _licenseService.EntitlementChanged += (_, _) => OnEntitlementChanged();
             ApplyThemeToPresets();
             RefreshProBadges();
             ApplySavedPreset();
+        }
+
+        public void NotifyFirstLyricsShown()
+        {
+            _preview.FirstLyricsShown = true;
+            if (!_settings.FirstLyricsShown)
+            {
+                _settings.FirstLyricsShown = true;
+                _settings.Save();
+            }
+
+            RaisePreviewProperties();
+        }
+
+        public void SetCurrentSong(string artist, string title, bool hasLyrics)
+        {
+            var songKey = hasLyrics ? BuildSongKey(artist, title) : null;
+            if (string.Equals(_currentSongKey, songKey, StringComparison.Ordinal))
+                return;
+
+            if (_preview.EndTranslationPreviewIfSongChanged(songKey))
+            {
+                _previewTranslationMode = TranslationDisplayMode.Off;
+                _licenseAnalytics.ProPreviewEnded("translation", "song_changed");
+                RaiseTranslationProperties();
+            }
+
+            _currentSongKey = songKey;
+            RaisePreviewProperties();
+        }
+
+        public void EndStylePreview(string reason)
+        {
+            if (!_preview.StylePreviewActive)
+                return;
+
+            _preview.EndStylePreview();
+            _previewPresetName = null;
+            _licenseAnalytics.ProPreviewEnded("style", reason);
+            if (!_licenseService.IsPro)
+                RestoreAppearanceAfterStylePreview();
+            RaisePreviewProperties();
         }
 
         private void ApplySavedPreset()
@@ -303,9 +403,12 @@ namespace Lyrixound.ViewModels
             var preset = Presets.FirstOrDefault(item => item.Name == _lyricsSettings.PresetName)
                 ?? Presets.First(item => item.Name == "Classic");
             if (preset.RequiresPro && !_licenseService.IsPro)
-                preset = Presets.First(item => item.Name == "Classic");
+            {
+                ApplyPresetVisuals(Presets.First(item => item.Name == "Classic"), persistName: false);
+                return;
+            }
 
-            ApplyPreset(preset);
+            ApplyPresetVisuals(preset, persistName: true);
         }
 
         private void OnEntitlementChanged()
@@ -318,16 +421,40 @@ namespace Lyrixound.ViewModels
             }
 
             RefreshProBadges();
-            RaisePropertyChanged(nameof(TranslationDisplay));
-            RaisePropertyChanged(nameof(ShowTranslationLayout));
-            RaisePropertyChanged(nameof(TranslationRevealed));
-            RaisePropertyChanged(nameof(ShowTranslationProBadge));
+            if (_licenseService.IsPro)
+            {
+                if (_preview.StylePreviewActive)
+                {
+                    if (!string.IsNullOrWhiteSpace(_previewPresetName))
+                        _lyricsSettings.PresetName = _previewPresetName;
+
+                    _preview.EndStylePreview();
+                    _previewPresetName = null;
+                    _appearanceBeforeStylePreview = null;
+                    _licenseAnalytics.ProPreviewEnded("style", "purchased");
+                }
+
+                if (!string.IsNullOrEmpty(_preview.ActiveTranslationSongKey))
+                {
+                    if (_previewTranslationMode != TranslationDisplayMode.Off)
+                        _lyricsSettings.TranslationDisplay = _previewTranslationMode;
+
+                    _preview.EndTranslationPreview();
+                    _previewTranslationMode = TranslationDisplayMode.Off;
+                    _licenseAnalytics.ProPreviewEnded("translation", "purchased");
+                }
+
+                ApplySavedPreset();
+            }
+
+            RaiseTranslationProperties();
+            RaisePreviewProperties();
             if (_licenseService.IsPro || _applyingPreset)
                 return;
 
             var selected = Presets.FirstOrDefault(preset => preset.IsSelected);
-            if (selected?.RequiresPro == true)
-                ApplyPreset(Presets.First(preset => preset.Name == "Classic"));
+            if (selected?.RequiresPro == true && !_preview.StylePreviewActive)
+                ApplyPresetVisuals(Presets.First(preset => preset.Name == "Classic"), persistName: false);
         }
 
         private void RefreshProBadges()
@@ -365,6 +492,9 @@ namespace Lyrixound.ViewModels
                     selected = preset;
             }
 
+            if (_preview.StylePreviewActive)
+                return;
+
             var name = selected?.Name ?? "Custom";
             if (selected?.RequiresPro == true && !_licenseService.IsPro)
                 name = "Custom";
@@ -399,11 +529,12 @@ namespace Lyrixound.ViewModels
                 .ToList();
         }
 
-        private void ShowPaywall(string source)
+        private void ShowPaywall(string source, string presetName = null)
         {
-            var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(window => window.IsActive)
-                ?? Application.Current?.MainWindow;
-            PaywallWindow.Show(owner, _licenseService, _licenseAnalytics, source);
+            var owner = PaywallWindow.ResolveOwner(
+                Application.Current?.Windows.OfType<Window>().FirstOrDefault(window => window.IsActive)
+                ?? Application.Current?.MainWindow);
+            PaywallWindow.Show(owner, _licenseService, _licenseAnalytics, source, presetName);
         }
 
         private void ApplyPreset(LyricsStylePreset preset)
@@ -413,12 +544,94 @@ namespace Lyrixound.ViewModels
 
             if (preset.RequiresPro && !_licenseService.IsPro)
             {
-                ShowPaywall("preset");
+                if (_preview.CanPreviewStyle)
+                {
+                    StartStylePreview(preset);
+                    return;
+                }
+
+                ShowPaywall(PaywallSources.Preset, preset.Name);
                 RefreshProBadges();
                 if (!_licenseService.IsPro)
                     return;
             }
 
+            if (_preview.StylePreviewActive)
+                EndStylePreview("replaced");
+
+            ApplyPresetVisuals(preset, persistName: true);
+        }
+
+        private void StartStylePreview(LyricsStylePreset preset)
+        {
+            if (!_preview.StylePreviewActive)
+            {
+                CaptureAppearanceSnapshot();
+                _licenseAnalytics.ProPreviewStarted("style");
+            }
+
+            _preview.StartStylePreview();
+            _previewPresetName = preset.Name;
+            ApplyPresetVisuals(preset, persistName: false);
+            RaisePreviewProperties();
+        }
+
+        private void CaptureAppearanceSnapshot()
+        {
+            _appearanceBeforeStylePreview = new AppearanceSnapshot(
+                _lyricsSettings.PresetName,
+                FontFamily,
+                FontSize,
+                IsBold,
+                IsItalic,
+                TextAlignment,
+                TextColor,
+                ShadowColor,
+                ShadowDepth,
+                BlurRadius,
+                ActiveLineBackgroundColor,
+                FloatingBackgroundOpacity);
+        }
+
+        private void RestoreAppearanceAfterStylePreview()
+        {
+            var snapshot = _appearanceBeforeStylePreview;
+            _appearanceBeforeStylePreview = null;
+            if (snapshot == null)
+            {
+                ApplySavedPreset();
+                return;
+            }
+
+            _applyingPreset = true;
+            try
+            {
+                FontFamily = snapshot.FontFamily;
+                FontSize = snapshot.FontSize;
+                IsBold = snapshot.IsBold;
+                IsItalic = snapshot.IsItalic;
+                TextAlignment = snapshot.TextAlignment;
+                TextColor = snapshot.TextColor;
+                ShadowColor = snapshot.ShadowColor;
+                ShadowDepth = snapshot.ShadowDepth;
+                BlurRadius = snapshot.BlurRadius;
+                ActiveLineBackgroundColor = snapshot.ActiveLineBackgroundColor;
+                FloatingBackgroundOpacity = snapshot.BackgroundOpacity;
+            }
+            finally
+            {
+                _applyingPreset = false;
+            }
+
+            if (_lyricsSettings.PresetName != snapshot.PresetName)
+                _lyricsSettings.PresetName = snapshot.PresetName;
+
+            foreach (var item in Presets)
+                item.IsSelected = item.Name == snapshot.PresetName;
+        }
+
+        private void ApplyPresetVisuals(LyricsStylePreset preset, bool persistName)
+        {
             _applyingPreset = true;
             try
             {
@@ -439,7 +652,83 @@ namespace Lyrixound.ViewModels
                 _applyingPreset = false;
             }
 
-            UpdateSelectedPreset();
+            foreach (var item in Presets)
+                item.IsSelected = item.Name == preset.Name;
+
+            if (persistName && _lyricsSettings.PresetName != preset.Name)
+                _lyricsSettings.PresetName = preset.Name;
         }
+
+        private void PreviewTranslationForCurrentSong()
+        {
+            TryStartTranslationPreview(TranslationDisplayMode.Always);
+        }
+
+        private void EndTranslationPreview(string reason)
+        {
+            if (!_preview.EndTranslationPreview())
+                return;
+
+            _previewTranslationMode = TranslationDisplayMode.Off;
+            _licenseAnalytics.ProPreviewEnded("translation", reason);
+            RaiseTranslationProperties();
+            RaisePreviewProperties();
+        }
+
+        private bool TryStartTranslationPreview(TranslationDisplayMode mode)
+        {
+            if (!_preview.TryStartTranslationPreview(_currentSongKey))
+                return false;
+
+            _previewTranslationMode = mode == TranslationDisplayMode.Off ? TranslationDisplayMode.Always : mode;
+            _settings.TranslationPreviewSongsUsed = _preview.TranslationPreviewSongsUsed;
+            _settings.Save();
+            _licenseAnalytics.ProPreviewStarted("translation");
+            RaiseTranslationProperties();
+            RaisePreviewProperties();
+            return true;
+        }
+
+        private void UnlockFromPreview()
+        {
+            var source = IsStylePreviewActive ? PaywallSources.Preset : PaywallSources.Translation;
+            ShowPaywall(source, _previewPresetName);
+        }
+
+        private void RaiseTranslationProperties()
+        {
+            RaisePropertyChanged(nameof(TranslationDisplay));
+            RaisePropertyChanged(nameof(ShowTranslationLayout));
+            RaisePropertyChanged(nameof(TranslationRevealed));
+            RaisePropertyChanged(nameof(ShowTranslationProBadge));
+        }
+
+        private void RaisePreviewProperties()
+        {
+            RaisePropertyChanged(nameof(CanPreviewTranslation));
+            RaisePropertyChanged(nameof(IsTranslationPreviewActive));
+            RaisePropertyChanged(nameof(ShowTranslationPreviewHint));
+            RaisePropertyChanged(nameof(IsStylePreviewActive));
+            RaisePropertyChanged(nameof(StylePreviewHint));
+            RaisePropertyChanged(nameof(ShowTranslationLayout));
+            RaisePropertyChanged(nameof(TranslationRevealed));
+        }
+
+        private static string BuildSongKey(string artist, string title) =>
+            $"{artist?.Trim()}|{title?.Trim()}".ToLowerInvariant();
+
+        private sealed record AppearanceSnapshot(
+            string PresetName,
+            FontFamily FontFamily,
+            double FontSize,
+            bool IsBold,
+            bool IsItalic,
+            TextAlignment TextAlignment,
+            Color TextColor,
+            Color ShadowColor,
+            double ShadowDepth,
+            double BlurRadius,
+            Color ActiveLineBackgroundColor,
+            double BackgroundOpacity);
     }
 }

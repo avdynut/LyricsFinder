@@ -72,6 +72,7 @@ namespace Lyrixound.Views
         private readonly ILicenseService _licenseService;
         private readonly ILicenseAnalytics _licenseAnalytics;
         private readonly ThemeService _themeService;
+        private readonly FunnelAnalytics _funnelAnalytics;
         private bool _isClickThrough;
         private bool _titleBarHovered;
         private bool _isForeground;
@@ -92,13 +93,15 @@ namespace Lyrixound.Views
             LyricsSettings lyricsSettings,
             ILicenseService licenseService,
             ILicenseAnalytics licenseAnalytics,
-            ThemeService themeService)
+            ThemeService themeService,
+            FunnelAnalytics funnelAnalytics)
         {
             _settings = settings;
             _lyricsSettings = lyricsSettings;
             _licenseService = licenseService;
             _licenseAnalytics = licenseAnalytics;
             _themeService = themeService;
+            _funnelAnalytics = funnelAnalytics;
             InitializeComponent();
 
             _idleHideTimer = new DispatcherTimer { Interval = IdleHideDelay };
@@ -113,11 +116,14 @@ namespace Lyrixound.Views
                 {
                     viewModel.PropertyChanged += OnViewModelPropertyChanged;
                     viewModel.Track.PropertyChanged += OnTrackPropertyChanged;
+                    _ = viewModel.DetectCurrentTrackAsync();
                 }
 
                 UpdateSearchPanelForContent();
                 UpdateChrome();
                 UpdatePlaybackVisibility();
+                UpdateFirstLaunchHint();
+                NotifyLyricsVisibleIfNeeded();
             };
             ContentRoot.SizeChanged += (_, e) =>
             {
@@ -175,12 +181,17 @@ namespace Lyrixound.Views
 
             if (ClickThroughMenuItem != null)
             {
-                ClickThroughMenuItem.Header = isPro ? "Click Through" : "Click Through 💠";
+                ClickThroughMenuItem.Header = isPro ? "Click Through" : "Click Through (Pro)";
             }
 
             if (TranslationMenuItem != null)
             {
-                TranslationMenuItem.Header = isPro ? "Lyrics Translation" : "Lyrics Translation 💠";
+                TranslationMenuItem.Header = isPro ? "Lyrics Translation" : "Lyrics Translation (Pro)";
+            }
+
+            if (SupportAuthorMenuItem != null && !isPro)
+            {
+                SupportAuthorMenuItem.Header = "Get Lyrixound Pro";
             }
 
             ApplySavedClickThrough();
@@ -499,6 +510,7 @@ namespace Lyrixound.Views
 
             Show();
             Activate();
+            NotifyLyricsVisibleIfNeeded();
         }
 
         private void OnMinimizeButtonClick(object sender, RoutedEventArgs e)
@@ -670,8 +682,8 @@ namespace Lyrixound.Views
             if (enable && !_licenseService.IsPro)
             {
                 ClickThroughMenuItem.IsChecked = false;
-                var purchased = PaywallWindow.Show(this, _licenseService, _licenseAnalytics, "click_through") == true;
-                if (!purchased || !_licenseService.IsPro)
+                PaywallWindow.Show(this, _licenseService, _licenseAnalytics, Lyrixound.Core.Paywall.PaywallSources.ClickThroughTray);
+                if (!_licenseService.IsPro)
                 {
                     ApplyProUi();
                     return;
@@ -777,6 +789,7 @@ namespace Lyrixound.Views
             {
                 UpdateSearchPanelForContent();
                 UpdateChrome();
+                NotifyLyricsVisibleIfNeeded();
             }
 
             if (e.PropertyName is nameof(ViewModels.TrackViewModel.HasSyncedLyrics)
@@ -896,6 +909,8 @@ namespace Lyrixound.Views
                 return;
             }
 
+            UpdateFirstLaunchHint();
+
             if (!IsActive)
             {
                 _searchPanelDismissed = false;
@@ -912,6 +927,8 @@ namespace Lyrixound.Views
             {
                 return;
             }
+
+            UpdateFirstLaunchHint();
 
             if (viewModel.Track.Lyrics?.Text?.Length > 0)
             {
@@ -978,6 +995,7 @@ namespace Lyrixound.Views
             _lyricsSettingsWindow.Closed += (_, _) =>
             {
                 lyricsSettings.PropertyChanged -= OnLyricsSettingsPropertyChanged;
+                lyricsSettings.EndStylePreview("closed");
                 _lyricsSettingsWindow = null;
             };
             _lyricsSettingsWindow.Show();
@@ -1030,8 +1048,33 @@ namespace Lyrixound.Views
 
         private void OnSupportAuthorClick(object sender, RoutedEventArgs e)
         {
-            PaywallWindow.Show(this, _licenseService, _licenseAnalytics, "tray");
+            PaywallWindow.Show(this, _licenseService, _licenseAnalytics, Lyrixound.Core.Paywall.PaywallSources.Tray);
             ApplyProUi();
+        }
+
+        private void UpdateFirstLaunchHint()
+        {
+            if (FirstLaunchHint == null)
+                return;
+
+            var viewModel = DataContext as ViewModels.MainWindowViewModel;
+            var hasLyrics = viewModel?.Track.Lyrics?.Text?.Length > 0;
+            FirstLaunchHint.Visibility = hasLyrics == true ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void NotifyLyricsVisibleIfNeeded()
+        {
+            if (!IsVisible)
+                return;
+
+            if (DataContext is not ViewModels.MainWindowViewModel viewModel)
+                return;
+
+            if (!(viewModel.Track.Lyrics?.Text?.Length > 0))
+                return;
+
+            _funnelAnalytics.OnLyricsVisible();
+            viewModel.LyricsSettings.NotifyFirstLyricsShown();
         }
     }
 }

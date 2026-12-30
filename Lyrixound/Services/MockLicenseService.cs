@@ -16,7 +16,10 @@ public class MockLicenseService : LicenseServiceBase, IMockLicenseService
     public MockLicenseService(Settings settings) : base(settings)
     {
         _settings = settings;
-        SetIsPro(settings.DevSimulatePro);
+        // Debug sessions always start as the free version so paywall flows can be tested.
+        _settings.DevSimulatePro = false;
+        _settings.Save();
+        SetIsPro(false);
     }
 
     public bool SimulatePro
@@ -30,22 +33,21 @@ public class MockLicenseService : LicenseServiceBase, IMockLicenseService
         }
     }
 
-    public override Task RefreshAsync()
+    protected override Task RefreshCoreAsync()
     {
         SetIsPro(_settings.DevSimulatePro);
-        TouchLicenseCheck();
         return Task.CompletedTask;
     }
 
-    public override Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle, string source)
+    public override Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle, string source, string paywallId = null)
     {
         SimulatePro = true;
         return Task.FromResult(LicenseResult.Success);
     }
 
-    public override Task<LicenseResult> RestoreAsync()
+    public override Task<LicenseResult> RestoreAsync(string source = "restore", string paywallId = null)
     {
         SetIsPro(_settings.DevSimulatePro);
-        return Task.FromResult(_settings.DevSimulatePro ? LicenseResult.Success : LicenseResult.Failed);
+        return Task.FromResult(_settings.DevSimulatePro ? LicenseResult.Restored : LicenseResult.NotFound);
     }
 }

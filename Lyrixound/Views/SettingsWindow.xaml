@@ -115,10 +115,17 @@
                           ToolTip="Let clicks pass through the lyrics overlay while it is in the background">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock VerticalAlignment="Center" Text="Click through"/>
-                        <TextBlock Margin="4,0,0,0"
-                                   VerticalAlignment="Center"
-                                   Text="💠"
-                                   Visibility="{Binding IsPro, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
+                        <Border Margin="6,0,0,0"
+                                Padding="5,1"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource MaterialDesign.Brush.Primary}"
+                                CornerRadius="4"
+                                Visibility="{Binding IsPro, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                            <TextBlock FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource MaterialDesign.Brush.Primary.Foreground}"
+                                       Text="Pro"/>
+                        </Border>
                     </StackPanel>
                 </CheckBox>
                 <CheckBox Margin="0,4,0,0"
@@ -126,9 +133,9 @@
                           IsChecked="{Binding HideWhenPaused}"
                           ToolTip="Hide the lyrics window a few seconds after playback pauses or stops"/>
                 <CheckBox Margin="0,4,0,0"
-                          Content="Send error reports"
+                          Content="Send error reports and usage statistics"
                           IsChecked="{Binding AnalyticsEnabled}"
-                          ToolTip="Sends app errors. It helps us to improve the app."/>
+                          ToolTip="Sends error reports and usage statistics, including paywall and purchase events. Debug builds do not send analytics."/>
             </StackPanel>
         </TabItem>
 
@@ -167,7 +174,7 @@
                 <TextBlock Margin="0,8,0,16"
                            FontSize="12"
                            Foreground="{DynamicResource MaterialDesignBodyLight}"
-                           Text="Purchase Pro to get line-by-line lyric translation, click-through, and more lyrics styles. The main features remain free."
+                           Text="Purchase Pro to get line-by-line lyric translation, click-through, extra lyrics styles, and priority support. Finding and showing lyrics stays free."
                            TextWrapping="Wrap"
                            Visibility="{Binding IsPro, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
                 <TextBlock Margin="0,8,0,16"
@@ -185,9 +192,41 @@
                         Padding="12,6"
                         HorizontalAlignment="Left"
                         Command="{Binding UnlockProCommand}"
-                        Content="Get Lyrixound Pro 💠"
                         Style="{StaticResource MaterialDesignRaisedButton}"
+                        Visibility="{Binding IsPro, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock VerticalAlignment="Center" Text="Get Lyrixound Pro"/>
+                        <Border Margin="8,0,0,0"
+                                Padding="5,1"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource MaterialDesign.Brush.Primary.Foreground}"
+                                CornerRadius="4">
+                            <TextBlock FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
+                                       Text="Pro"/>
+                        </Border>
+                    </StackPanel>
+                </Button>
+                <TextBlock Margin="0,0,0,8"
+                           FontSize="13"
+                           TextWrapping="Wrap">
+                    <Hyperlink Command="{Binding OpenProPageCommand}">
+                        <Run Text="Learn more about Pro"/>
+                    </Hyperlink>
+                </TextBlock>
+                <Button Margin="0,0,0,8"
+                        Padding="12,6"
+                        HorizontalAlignment="Left"
+                        Command="{Binding RestorePurchasesCommand}"
+                        Content="Restore purchases"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
                         Visibility="{Binding IsPro, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
+                <TextBlock Margin="0,0,0,8"
+                           FontSize="12"
+                           Foreground="{DynamicResource MaterialDesignBodyLight}"
+                           Text="{Binding RestoreStatusMessage}"
+                           TextWrapping="Wrap"/>
                 <TextBlock Margin="0,8,0,8"
                            FontSize="12"
                            Foreground="{DynamicResource MaterialDesignBodyLight}"
@@ -226,11 +265,6 @@
                         <TextBlock VerticalAlignment="Center" Text="Rate in the Microsoft Store"/>
                     </StackPanel>
                 </Button>
-                <!--<Button Padding="12,6"
-                        HorizontalAlignment="Left"
-                        Command="{Binding RestorePurchasesCommand}"
-                        Content="Restore purchases"
-                        Style="{StaticResource MaterialDesignOutlinedButton}"/>-->
                 <CheckBox Margin="0,16,0,0"
                           Content="Simulate Pro (Debug only)"
                           IsChecked="{Binding SimulatePro}"

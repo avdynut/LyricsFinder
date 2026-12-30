@@ -46,12 +46,12 @@
                     <MenuItem Name="SupportAuthorMenuItem"
                               Padding="10,0,10,0"
                               Click="OnSupportAuthorClick"
-                              Header="Get Lyrixound Pro 💠"/>
+                              Header="Get Lyrixound Pro"/>
                     <Separator/>
                     <MenuItem Name="ClickThroughMenuItem"
                               Padding="10,0,10,0"
                               Click="OnClickThroughToggle"
-                              Header="Click Through 💠"
+                              Header="Click Through"
                               IsCheckable="True"/>
                     <Separator/>
                     <MenuItem Margin="0,0,0,-10"
@@ -617,6 +617,18 @@
                                               Color="{Binding LyricsSettings.ShadowColor}"/>
                         </TextBox.Effect>
                     </TextBox>
+
+                    <TextBlock Name="FirstLaunchHint"
+                               Margin="24"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               FontSize="15"
+                               Foreground="{DynamicResource MaterialDesignBodyLight}"
+                               IsHitTestVisible="False"
+                               Text="Play a song in Spotify, YouTube, or another player, and its lyrics will appear here. You can also search manually."
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Visibility="Collapsed"/>
 
                     <Border Name="TimeOffsetBar"
                             Padding="4,2"

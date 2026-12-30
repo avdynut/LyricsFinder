@@ -45,12 +45,13 @@
                            VerticalAlignment="Center"
                            FontSize="20"
                            FontWeight="Bold"
-                           Text="Unlock Lyrixound Pro"/>
+                           Text="{Binding Heading}"
+                           TextWrapping="Wrap"/>
             </StackPanel>
 
             <StackPanel Grid.Row="1" Margin="0,0,0,10">
                 <TextBlock FontSize="16"
-                           Text="Buy Lyrixound Pro to get exclusive features and help keep the app improving."
+                           Text="{Binding Subtitle}"
                            TextWrapping="Wrap"/>
                 <TextBlock Margin="0,12,0,0"
                            FontSize="16"
@@ -63,16 +64,47 @@
                            Text="• Pro lyrics styles"
                            TextWrapping="Wrap"/>
                 <TextBlock FontSize="16"
-                           Text="• One-time purchase - no subscription"
+                           Text="• Priority email support"
                            TextWrapping="Wrap"/>
                 <TextBlock FontSize="16"
-                           Text="• More Pro features in future updates"
+                           Text="• One-time purchase, no subscription"
                            TextWrapping="Wrap"/>
+                <TextBlock Margin="0,8,0,0"
+                           FontSize="13"
+                           Foreground="{DynamicResource MaterialDesignBodyLight}"
+                           Text="Finding and showing lyrics stays free."
+                           TextWrapping="Wrap"/>
+                <TextBlock Margin="0,8,0,0"
+                           FontSize="13"
+                           TextWrapping="Wrap">
+                    <Hyperlink Command="{Binding OpenProPageCommand}">
+                        <Run Text="Learn more about Pro"/>
+                    </Hyperlink>
+                </TextBlock>
+                <TextBlock Margin="0,8,0,0"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding PurchaseCompleted, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                    <Hyperlink Command="{Binding RestoreCommand}">
+                        <Run Text="Already purchased? Restore purchase"/>
+                    </Hyperlink>
+                </TextBlock>
                 <TextBlock Margin="0,8,0,0"
                            FontSize="12"
                            Foreground="{DynamicResource MaterialDesignBodyLight}"
                            Text="{Binding StatusMessage}"
                            TextWrapping="Wrap"/>
+                <TextBlock Margin="0,4,0,0"
+                           FontSize="12"
+                           Foreground="{DynamicResource MaterialDesignBodyLight}"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding ShowSupportHint, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Run Text="Need help? Email "/>
+                    <Hyperlink Command="{Binding OpenSupportEmailCommand}">
+                        <Run Text="{Binding SupportEmail, Mode=OneWay}"/>
+                    </Hyperlink>
+                    <Run Text="."/>
+                </TextBlock>
                 <TextBlock Margin="0,4,0,0"
                            FontSize="12"
                            Foreground="{DynamicResource MaterialDesignBodyLight}"
@@ -98,7 +130,7 @@
                 <Button Margin="0,0,10,0"
                         Padding="15,8"
                         Command="{Binding MaybeLaterCommand}"
-                        Content="MAYBE LATER"
+                        Content="Continue with free version"
                         Style="{StaticResource MaterialDesignFlatButton}"
                         Visibility="{Binding PurchaseCompleted, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
                 <Button Padding="20,8"

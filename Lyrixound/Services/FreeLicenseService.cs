@@ -11,20 +11,19 @@ public class FreeLicenseService : LicenseServiceBase
     {
     }
 
-    public override Task RefreshAsync()
+    protected override Task RefreshCoreAsync()
     {
         SetIsPro(false);
-        TouchLicenseCheck();
         return Task.CompletedTask;
     }
 
-    public override Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle, string source)
+    public override Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle, string source, string paywallId = null)
     {
         OpenStorePage();
         return Task.FromResult(LicenseResult.StoreUnavailable);
     }
 
-    public override Task<LicenseResult> RestoreAsync()
+    public override Task<LicenseResult> RestoreAsync(string source = "restore", string paywallId = null)
     {
         OpenStorePage();
         return Task.FromResult(LicenseResult.StoreUnavailable);

@@ -77,7 +77,7 @@ namespace Lyrixound.Views
 
         private void OnSupportAuthor()
         {
-            PaywallWindow.Show(this, _licenseService, _licenseAnalytics, "rating_reminder");
+            PaywallWindow.Show(this, _licenseService, _licenseAnalytics, Lyrixound.Core.Paywall.PaywallSources.RatingReminder);
 
             if (_licenseService.IsPro)
             {

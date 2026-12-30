@@ -4,7 +4,11 @@ public enum LicenseResult
 {
     Success,
     AlreadyOwned,
+    Restored,
     Cancelled,
     Failed,
-    StoreUnavailable
+    StoreUnavailable,
+    NotFound,
+    LicenseUnverified,
+    LicenseMismatch
 }
