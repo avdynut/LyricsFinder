@@ -20,7 +20,7 @@ Every event includes `app_version`.
 | `purchase_cancelled` | User cancelled the Store purchase UI | `source`, `paywall_id`, `product_id` |
 | `purchase_failed` | Purchase or restore failed | `source`, `paywall_id`, `product_id`, `reason` |
 | `pro_preview_started` | Free user starts a translation or style preview | `feature` (`translation` or `style`) |
-| `pro_preview_ended` | Preview ends | `feature`, `reason` (`song_changed`, `closed`, `purchased`, `replaced`) |
+| `pro_preview_ended` | Preview ends | `feature`, `reason` (`song_changed`, `closed`, `purchased`, `replaced`, `turned_off`) |
 
 `product_id` is always `LyrixoundPro`.
 

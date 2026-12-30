@@ -49,6 +49,14 @@ public sealed class ProPreviewPolicy
         if (string.Equals(ActiveTranslationSongKey, songKey, StringComparison.Ordinal))
             return false;
 
+        return EndTranslationPreview();
+    }
+
+    public bool EndTranslationPreview()
+    {
+        if (string.IsNullOrEmpty(ActiveTranslationSongKey))
+            return false;
+
         ActiveTranslationSongKey = null;
         return true;
     }

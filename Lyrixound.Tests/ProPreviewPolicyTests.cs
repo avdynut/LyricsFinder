@@ -41,6 +41,18 @@ public class ProPreviewPolicyTests
     }
 
     [TestMethod]
+    public void TranslationPreview_CanBeTurnedOffWithoutResettingTheSongLimit()
+    {
+        var policy = new ProPreviewPolicy { FirstLyricsShown = true };
+        policy.TryStartTranslationPreview("song-a");
+
+        Assert.IsTrue(policy.EndTranslationPreview());
+        Assert.IsNull(policy.ActiveTranslationSongKey);
+        Assert.AreEqual(1, policy.TranslationPreviewSongsUsed);
+        Assert.IsFalse(policy.CanStartTranslationPreview("song-b"));
+    }
+
+    [TestMethod]
     public void StylePreview_RequiresFirstLyrics()
     {
         var policy = new ProPreviewPolicy();

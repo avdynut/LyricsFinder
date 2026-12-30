@@ -29,6 +29,7 @@ namespace Lyrixound.ViewModels
         private string _currentSongKey;
         private TranslationDisplayMode _previewTranslationMode = TranslationDisplayMode.Off;
         private string _previewPresetName;
+        private AppearanceSnapshot _appearanceBeforeStylePreview;
 
         public double FontSize
         {
@@ -189,6 +190,12 @@ namespace Lyrixound.ViewModels
             }
             set
             {
+                if (!_licenseService.IsPro && value == TranslationDisplayMode.Off && IsTranslationPreviewActive)
+                {
+                    EndTranslationPreview("turned_off");
+                    return;
+                }
+
                 if (value != TranslationDisplayMode.Off && !_licenseService.IsPro)
                 {
                     if (TryStartTranslationPreview(value))
@@ -381,7 +388,7 @@ namespace Lyrixound.ViewModels
             _previewPresetName = null;
             _licenseAnalytics.ProPreviewEnded("style", reason);
             if (!_licenseService.IsPro)
-                ApplySavedPreset();
+                RestoreAppearanceAfterStylePreview();
             RaisePreviewProperties();
         }
 
@@ -418,14 +425,21 @@ namespace Lyrixound.ViewModels
             {
                 if (_preview.StylePreviewActive)
                 {
+                    if (!string.IsNullOrWhiteSpace(_previewPresetName))
+                        _lyricsSettings.PresetName = _previewPresetName;
+
                     _preview.EndStylePreview();
                     _previewPresetName = null;
+                    _appearanceBeforeStylePreview = null;
                     _licenseAnalytics.ProPreviewEnded("style", "purchased");
                 }
 
                 if (!string.IsNullOrEmpty(_preview.ActiveTranslationSongKey))
                 {
-                    _preview.ActiveTranslationSongKey = null;
+                    if (_previewTranslationMode != TranslationDisplayMode.Off)
+                        _lyricsSettings.TranslationDisplay = _previewTranslationMode;
+
+                    _preview.EndTranslationPreview();
                     _previewTranslationMode = TranslationDisplayMode.Off;
                     _licenseAnalytics.ProPreviewEnded("translation", "purchased");
                 }
@@ -551,12 +565,69 @@ namespace Lyrixound.ViewModels
         private void StartStylePreview(LyricsStylePreset preset)
         {
             if (!_preview.StylePreviewActive)
+            {
+                CaptureAppearanceSnapshot();
                 _licenseAnalytics.ProPreviewStarted("style");
+            }
 
             _preview.StartStylePreview();
             _previewPresetName = preset.Name;
             ApplyPresetVisuals(preset, persistName: false);
             RaisePreviewProperties();
+        }
+
+        private void CaptureAppearanceSnapshot()
+        {
+            _appearanceBeforeStylePreview = new AppearanceSnapshot(
+                _lyricsSettings.PresetName,
+                FontFamily,
+                FontSize,
+                IsBold,
+                IsItalic,
+                TextAlignment,
+                TextColor,
+                ShadowColor,
+                ShadowDepth,
+                BlurRadius,
+                ActiveLineBackgroundColor,
+                FloatingBackgroundOpacity);
+        }
+
+        private void RestoreAppearanceAfterStylePreview()
+        {
+            var snapshot = _appearanceBeforeStylePreview;
+            _appearanceBeforeStylePreview = null;
+            if (snapshot == null)
+            {
+                ApplySavedPreset();
+                return;
+            }
+
+            _applyingPreset = true;
+            try
+            {
+                FontFamily = snapshot.FontFamily;
+                FontSize = snapshot.FontSize;
+                IsBold = snapshot.IsBold;
+                IsItalic = snapshot.IsItalic;
+                TextAlignment = snapshot.TextAlignment;
+                TextColor = snapshot.TextColor;
+                ShadowColor = snapshot.ShadowColor;
+                ShadowDepth = snapshot.ShadowDepth;
+                BlurRadius = snapshot.BlurRadius;
+                ActiveLineBackgroundColor = snapshot.ActiveLineBackgroundColor;
+                FloatingBackgroundOpacity = snapshot.BackgroundOpacity;
+            }
+            finally
+            {
+                _applyingPreset = false;
+            }
+
+            if (_lyricsSettings.PresetName != snapshot.PresetName)
+                _lyricsSettings.PresetName = snapshot.PresetName;
+
+            foreach (var item in Presets)
+                item.IsSelected = item.Name == snapshot.PresetName;
         }
 
         private void ApplyPresetVisuals(LyricsStylePreset preset, bool persistName)
@@ -591,6 +662,17 @@ namespace Lyrixound.ViewModels
         private void PreviewTranslationForCurrentSong()
         {
             TryStartTranslationPreview(TranslationDisplayMode.Always);
+        }
+
+        private void EndTranslationPreview(string reason)
+        {
+            if (!_preview.EndTranslationPreview())
+                return;
+
+            _previewTranslationMode = TranslationDisplayMode.Off;
+            _licenseAnalytics.ProPreviewEnded("translation", reason);
+            RaiseTranslationProperties();
+            RaisePreviewProperties();
         }
 
         private bool TryStartTranslationPreview(TranslationDisplayMode mode)
@@ -634,5 +716,19 @@ namespace Lyrixound.ViewModels
 
         private static string BuildSongKey(string artist, string title) =>
             $"{artist?.Trim()}|{title?.Trim()}".ToLowerInvariant();
+
+        private sealed record AppearanceSnapshot(
+            string PresetName,
+            FontFamily FontFamily,
+            double FontSize,
+            bool IsBold,
+            bool IsItalic,
+            TextAlignment TextAlignment,
+            Color TextColor,
+            Color ShadowColor,
+            double ShadowDepth,
+            double BlurRadius,
+            Color ActiveLineBackgroundColor,
+            double BackgroundOpacity);
     }
 }
