@@ -1,5 +1,7 @@
 ﻿using LyricsProviders.DirectoriesProvider;
 using Lyrixound.Configuration;
+using Lyrixound.Core.Links;
+using Lyrixound.Core.Paywall;
 using Lyrixound.Services;
 using Lyrixound.Views;
 using NLog;
@@ -25,6 +27,7 @@ namespace Lyrixound.ViewModels
         private readonly ILicenseAnalytics _licenseAnalytics;
         private readonly ThemeService _themeService;
         private bool _disposed;
+        private string _restoreStatusMessage;
 
         public SettingsWindowViewModel(
             Settings settings,
@@ -51,6 +54,7 @@ namespace Lyrixound.ViewModels
             RestorePurchasesCommand = new DelegateCommand(async () => await RestorePurchasesAsync());
             OpenSupportEmailCommand = new DelegateCommand(OpenSupportEmail);
             OpenWebsiteCommand = new DelegateCommand(OpenWebsite);
+            OpenProPageCommand = new DelegateCommand(OpenProPage);
             RateAppCommand = new DelegateCommand(RateApp);
         }
 
@@ -85,7 +89,7 @@ namespace Lyrixound.ViewModels
 
                 if (value && !_licenseService.IsPro)
                 {
-                    ShowPaywall("click_through");
+                    ShowPaywall(PaywallSources.ClickThroughSettings);
                     if (!_licenseService.IsPro)
                     {
                         RaisePropertyChanged();
@@ -126,6 +130,12 @@ namespace Lyrixound.ViewModels
             : "You are using the free version.";
 
         public string SupportEmail => ProConstants.SupportEmail;
+
+        public string RestoreStatusMessage
+        {
+            get => _restoreStatusMessage;
+            private set => SetProperty(ref _restoreStatusMessage, value);
+        }
 
         public bool CanSimulatePro => _licenseService is IMockLicenseService;
 
@@ -204,6 +214,7 @@ namespace Lyrixound.ViewModels
         public ICommand RestorePurchasesCommand { get; }
         public ICommand OpenSupportEmailCommand { get; }
         public ICommand OpenWebsiteCommand { get; }
+        public ICommand OpenProPageCommand { get; }
         public ICommand RateAppCommand { get; }
 
         private void OnClosing()
@@ -247,12 +258,13 @@ namespace Lyrixound.ViewModels
             }
         }
 
-        private void ShowPaywall() => ShowPaywall("settings");
+        private void ShowPaywall() => ShowPaywall(PaywallSources.Settings);
 
         private void ShowPaywall(string source)
         {
-            var owner = Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
-                ?? Application.Current.MainWindow;
+            var owner = PaywallWindow.ResolveOwner(
+                Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
+                ?? Application.Current.MainWindow);
 
             PaywallWindow.Show(owner, _licenseService, _licenseAnalytics, source);
             RaiseProStatusChanged();
@@ -260,24 +272,19 @@ namespace Lyrixound.ViewModels
 
         private async Task RestorePurchasesAsync()
         {
+            RestoreStatusMessage = null;
             try
             {
-                var result = await _licenseService.RestoreAsync();
-                if (result == LicenseResult.Success)
-                {
-                    _licenseAnalytics.PurchaseSucceeded("restore");
-                }
-                else if (result != LicenseResult.Cancelled)
-                {
-                    _licenseAnalytics.PurchaseFailed(result.ToString(), "restore");
-                }
-
+                var result = await _licenseService.RestoreAsync(PaywallSources.Restore);
+                RestoreStatusMessage = result == LicenseResult.Failed
+                    ? LicenseMessages.RestoreFailed
+                    : LicenseMessages.For(result);
                 RaiseProStatusChanged();
             }
             catch (Exception ex)
             {
                 _logger.Warn(ex, "Failed to restore purchases");
-                _licenseAnalytics.PurchaseFailed(ex.Message, "restore");
+                RestoreStatusMessage = LicenseMessages.RestoreFailed;
             }
         }
 
@@ -302,6 +309,22 @@ namespace Lyrixound.ViewModels
             catch (Exception ex)
             {
                 _logger.Warn(ex, "Failed to open the Lyrixound website");
+            }
+        }
+
+        private void OpenProPage()
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = ProPageUrl.For("settings", PaywallSources.Settings),
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "Failed to open the Lyrixound Pro page");
             }
         }
 

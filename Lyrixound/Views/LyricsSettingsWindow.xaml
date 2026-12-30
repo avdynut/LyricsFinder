@@ -99,15 +99,35 @@
                                        FontWeight="{Binding FontWeight}"
                                        Foreground="{DynamicResource MaterialDesignBody}"
                                        Text="{Binding Name}"/>
-                            <TextBlock Margin="4,0,0,0"
-                                       VerticalAlignment="Center"
-                                       Text="💠"
-                                       Visibility="{Binding ShowProBadge, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <Border Margin="6,0,0,0"
+                                    Padding="5,1"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource MaterialDesign.Brush.Primary}"
+                                    CornerRadius="4"
+                                    Visibility="{Binding ShowProBadge, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource MaterialDesign.Brush.Primary.Foreground}"
+                                           Text="Pro"/>
+                            </Border>
                         </StackPanel>
                     </Button>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <TextBlock Margin="4,0,0,8"
+                   FontSize="12"
+                   Foreground="{DynamicResource MaterialDesignBodyLight}"
+                   Text="{Binding StylePreviewHint}"
+                   TextWrapping="Wrap"
+                   Visibility="{Binding IsStylePreviewActive, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+        <Button Margin="4,0,0,8"
+                Padding="10,4"
+                HorizontalAlignment="Left"
+                Command="{Binding UnlockProFromPreviewCommand}"
+                Content="Unlock Pro to keep this style"
+                Style="{StaticResource MaterialDesignOutlinedButton}"
+                Visibility="{Binding IsStylePreviewActive, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
         <TextBlock Style="{StaticResource SectionHeader}" Text="Text"/>
         <Border Style="{StaticResource SectionCard}">

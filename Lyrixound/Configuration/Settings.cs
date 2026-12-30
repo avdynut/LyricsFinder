@@ -43,6 +43,14 @@ namespace Lyrixound.Configuration
 
         public virtual bool DevSimulatePro { get; set; }
 
+        public virtual DateTime? FirstLaunchUtc { get; set; }
+
+        public virtual bool FirstLyricsShown { get; set; }
+
+        public virtual List<string> LyricsShownDates { get; set; } = new List<string>();
+
+        public virtual int TranslationPreviewSongsUsed { get; set; }
+
         private AppTheme _themeMode = AppTheme.Auto;
         private bool _themeModeSpecified;
 
@@ -81,6 +89,7 @@ namespace Lyrixound.Configuration
             var known = new HashSet<string>(_defaultProviders.Select(p => p.Name));
             var kept = LyricsProviders.Where(p => known.Contains(p.Name));
             LyricsProviders = new ObservableCollection<Element>(kept.Union(_defaultProviders));
+            LyricsShownDates ??= new List<string>();
         }
     }
 }

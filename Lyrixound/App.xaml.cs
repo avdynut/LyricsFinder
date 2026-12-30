@@ -5,6 +5,7 @@ using LyricsProviders.LrcLib;
 using LyricsProviders.LyricsOvh;
 using LyricsProviders.MusixMatch;
 using Lyrixound.Configuration;
+using Lyrixound.Core.Rating;
 using Lyrixound.Services;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
@@ -20,6 +21,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -154,6 +156,7 @@ namespace Lyrixound
                 .RegisterInstance(LoadSettings<LyricsSettings>("lyrics.json"))
                 .RegisterInstance(LoadSettings<WindowSettings>("window.json"))
                 .RegisterSingleton<GaMeasurementClient>()
+                .RegisterSingleton<FunnelAnalytics>()
                 .RegisterSingleton<NLogLicenseAnalytics>()
                 .RegisterSingleton<ILicenseAnalytics, GaLicenseAnalytics>();
 
@@ -191,36 +194,52 @@ namespace Lyrixound
         {
             var mainWindow = Container.Resolve<Views.MainWindow>();
 
-            // Show rating reminder on every third launch
             var settings = Container.Resolve<Settings>();
+            var licenseService = Container.Resolve<ILicenseService>();
+            licenseService.StartWatching();
+            _ = RefreshLicenseAtStartupAsync(licenseService);
+            Container.Resolve<FunnelAnalytics>().TrackStartup();
             ShowRatingReminderIfNeeded(settings, mainWindow);
 
             return mainWindow;
         }
 
+        private async Task RefreshLicenseAtStartupAsync(ILicenseService licenseService)
+        {
+            try
+            {
+                await licenseService.RefreshAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "Failed to refresh license at startup");
+            }
+        }
+
         private void ShowRatingReminderIfNeeded(Settings settings, Window owner)
         {
-            // Increment launch count
             settings.LaunchCount++;
             settings.Save();
 
-            // Check if we should show the reminder
-            // Show every 3rd launch, but not if user said "don't show again"
-            if (!settings.DontShowRatingReminder && settings.LaunchCount % 5 == 0)
+            if (!RatingPromptPolicy.ShouldShow(
+                    settings.DontShowRatingReminder,
+                    settings.LaunchCount,
+                    settings.LyricsShownDates))
             {
-                // Show the rating reminder after the main window is loaded
-                owner.Loaded += (s, e) =>
-                {
-                    var ratingWindow = new Views.RatingReminderWindow(
-                        settings,
-                        Container.Resolve<ILicenseService>(),
-                        Container.Resolve<ILicenseAnalytics>())
-                    {
-                        Owner = owner
-                    };
-                    ratingWindow.ShowDialog();
-                };
+                return;
             }
+
+            owner.Loaded += (s, e) =>
+            {
+                var ratingWindow = new Views.RatingReminderWindow(
+                    settings,
+                    Container.Resolve<ILicenseService>(),
+                    Container.Resolve<ILicenseAnalytics>())
+                {
+                    Owner = owner
+                };
+                ratingWindow.ShowDialog();
+            };
         }
 
         private T LoadSettings<T>(string filename) where T : JsonSettings

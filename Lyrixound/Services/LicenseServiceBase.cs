@@ -1,4 +1,5 @@
 ﻿using Lyrixound.Configuration;
+using Lyrixound.Core.Licensing;
 using System;
 using System.Threading.Tasks;
 
@@ -7,6 +8,7 @@ namespace Lyrixound.Services;
 public abstract class LicenseServiceBase : ILicenseService
 {
     private readonly Settings _settings;
+    private readonly LicenseRefreshGate _refreshGate = new();
     private bool _isPro;
 
     protected LicenseServiceBase(Settings settings)
@@ -17,18 +19,29 @@ public abstract class LicenseServiceBase : ILicenseService
 
     public bool IsPro => _isPro;
 
+    public bool LastRefreshSucceeded { get; protected set; }
+
     public event EventHandler EntitlementChanged;
 
-    public abstract Task RefreshAsync();
+    public Task RefreshAsync() => _refreshGate.RunAsync(_ => RefreshCoreAsync());
 
-    public abstract Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle, string source);
+    public abstract Task<LicenseResult> PurchaseAsync(IntPtr ownerWindowHandle, string source, string paywallId = null);
 
-    public abstract Task<LicenseResult> RestoreAsync();
+    public abstract Task<LicenseResult> RestoreAsync(string source = "restore", string paywallId = null);
+
+    public virtual void StartWatching()
+    {
+    }
+
+    protected abstract Task RefreshCoreAsync();
 
     protected void SetIsPro(bool isPro)
     {
+        LastRefreshSucceeded = true;
+
         if (_isPro == isPro)
         {
+            TouchLicenseCheck();
             return;
         }
 
@@ -43,5 +56,11 @@ public abstract class LicenseServiceBase : ILicenseService
     {
         _settings.LicenseCheckedAt = DateTime.UtcNow;
         _settings.Save();
+    }
+
+    protected void MarkRefreshFailed()
+    {
+        LastRefreshSucceeded = false;
+        TouchLicenseCheck();
     }
 }

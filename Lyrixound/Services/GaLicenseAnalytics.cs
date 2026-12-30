@@ -1,12 +1,9 @@
-using System.Collections.Generic;
-using System.Text.RegularExpressions;
+using Lyrixound.Core.Analytics;
 
 namespace Lyrixound.Services;
 
 public class GaLicenseAnalytics : ILicenseAnalytics
 {
-    private static readonly Regex SourcePattern = new("^[a-z0-9_]{1,40}$", RegexOptions.CultureInvariant);
-
     private readonly NLogLicenseAnalytics _log;
     private readonly GaMeasurementClient _ga;
 
@@ -16,41 +13,65 @@ public class GaLicenseAnalytics : ILicenseAnalytics
         _ga = ga;
     }
 
-    public void PaywallShown(string source)
+    public void PaywallShown(string source, string paywallId)
     {
-        _log.PaywallShown(source);
-        _ga.Track("paywall_shown", new Dictionary<string, object>
-        {
-            ["source"] = Sanitize(source)
-        });
+        _log.PaywallShown(source, paywallId);
+        Track(AnalyticsEventMapper.PaywallShown(source, paywallId));
     }
 
-    public void PurchaseStarted(string source)
+    public void PaywallDismissed(string source, string paywallId)
     {
-        _log.PurchaseStarted(source);
-        _ga.Track("purchase_started", PurchaseParameters(source));
+        _log.PaywallDismissed(source, paywallId);
+        Track(AnalyticsEventMapper.PaywallDismissed(source, paywallId));
     }
 
-    public void PurchaseSucceeded(string source)
+    public void PurchaseStarted(string source, string paywallId)
     {
-        _log.PurchaseSucceeded(source);
-        _ga.Track("purchase_completed", PurchaseParameters(source));
+        _log.PurchaseStarted(source, paywallId);
+        Track(AnalyticsEventMapper.PurchaseStarted(source, paywallId));
     }
 
-    public void PurchaseFailed(string reason, string source)
+    public void PurchaseCompleted(string source, string paywallId)
     {
-        _log.PurchaseFailed(reason, source);
-        var parameters = PurchaseParameters(source);
-        parameters["reason"] = reason ?? "unknown";
-        _ga.Track("purchase_failed", parameters);
+        _log.PurchaseCompleted(source, paywallId);
+        Track(AnalyticsEventMapper.PurchaseCompleted(source, paywallId));
     }
 
-    private static Dictionary<string, object> PurchaseParameters(string source) => new()
+    public void PurchaseAlreadyOwned(string source, string paywallId)
     {
-        ["product_id"] = ProConstants.ProProductId,
-        ["source"] = Sanitize(source)
-    };
+        _log.PurchaseAlreadyOwned(source, paywallId);
+        Track(AnalyticsEventMapper.PurchaseAlreadyOwned(source, paywallId));
+    }
 
-    private static string Sanitize(string source) =>
-        !string.IsNullOrEmpty(source) && SourcePattern.IsMatch(source) ? source : "unknown";
+    public void PurchaseRestored(string source, string paywallId)
+    {
+        _log.PurchaseRestored(source, paywallId);
+        Track(AnalyticsEventMapper.PurchaseRestored(source, paywallId));
+    }
+
+    public void PurchaseCancelled(string source, string paywallId)
+    {
+        _log.PurchaseCancelled(source, paywallId);
+        Track(AnalyticsEventMapper.PurchaseCancelled(source, paywallId));
+    }
+
+    public void PurchaseFailed(string reason, string source, string paywallId)
+    {
+        _log.PurchaseFailed(reason, source, paywallId);
+        Track(AnalyticsEventMapper.PurchaseFailed(reason, source, paywallId));
+    }
+
+    public void ProPreviewStarted(string feature)
+    {
+        _log.ProPreviewStarted(feature);
+        Track(AnalyticsEventMapper.ProPreviewStarted(feature));
+    }
+
+    public void ProPreviewEnded(string feature, string reason)
+    {
+        _log.ProPreviewEnded(feature, reason);
+        Track(AnalyticsEventMapper.ProPreviewEnded(feature, reason));
+    }
+
+    private void Track(AnalyticsEvent mapped) => _ga.Track(mapped.Name, mapped.Parameters);
 }

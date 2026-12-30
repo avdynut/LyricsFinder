@@ -1,6 +1,8 @@
 ﻿using Lyrixound.Services;
 using Lyrixound.ViewModels;
 using System;
+using System.ComponentModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Interop;
 
@@ -9,6 +11,7 @@ namespace Lyrixound.Views;
 public partial class PaywallWindow : Window
 {
     private readonly PaywallWindowViewModel _viewModel;
+    private bool _allowClose;
 
     public PaywallWindow(ILicenseService licenseService, ILicenseAnalytics licenseAnalytics)
     {
@@ -17,27 +20,69 @@ public partial class PaywallWindow : Window
         _viewModel.RequestClose += OnRequestClose;
         DataContext = _viewModel;
         Loaded += OnLoaded;
+        Closing += OnClosing;
     }
 
     public string Source { get; set; } = "unknown";
+
+    public string PresetName { get; set; }
 
     public static bool? Show(
         Window owner,
         ILicenseService licenseService,
         ILicenseAnalytics licenseAnalytics,
-        string source)
+        string source,
+        string presetName = null)
     {
         var paywall = new PaywallWindow(licenseService, licenseAnalytics)
         {
-            Owner = owner,
-            Source = source
+            Owner = ResolveOwner(owner),
+            Source = source,
+            PresetName = presetName
         };
         return paywall.ShowDialog();
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    public static Window ResolveOwner(Window preferred)
     {
-        _viewModel.OnOpened(Source, GetOwnerWindowHandle);
+        if (preferred != null && preferred.IsVisible)
+            return preferred;
+
+        var app = Application.Current;
+        if (app == null)
+            return preferred;
+
+        var visible = app.Windows.OfType<Window>().FirstOrDefault(window => window.IsVisible && window.IsActive)
+            ?? app.Windows.OfType<Window>().FirstOrDefault(window => window.IsVisible);
+
+        if (visible != null)
+            return visible;
+
+        if (app.MainWindow is Window main)
+        {
+            if (!main.IsVisible)
+                main.Show();
+            return main;
+        }
+
+        return preferred;
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        await _viewModel.OnOpenedAsync(Source, PresetName, GetOwnerWindowHandle);
+    }
+
+    private void OnClosing(object sender, CancelEventArgs e)
+    {
+        if (!_viewModel.CanDismiss)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        if (!_allowClose)
+            _viewModel.NotifyDismissed();
     }
 
     private IntPtr GetOwnerWindowHandle()
@@ -64,6 +109,7 @@ public partial class PaywallWindow : Window
 
     private void OnRequestClose(bool purchased)
     {
+        _allowClose = true;
         DialogResult = purchased;
         Close();
     }

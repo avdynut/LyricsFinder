@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:Lyrixound.ViewModels"
         Title="Lyrics Translation"
-        Width="320"
+        Width="360"
         d:DataContext="{d:DesignInstance vm:LyricsSettingsViewModel}"
         Background="{DynamicResource MaterialDesignPaper}"
         FontFamily="{DynamicResource MaterialDesignFont}"
@@ -19,10 +19,17 @@
             <TextBlock VerticalAlignment="Center"
                        Style="{StaticResource MaterialDesignBody2TextBlock}"
                        Text="Show translation"/>
-            <TextBlock Margin="6,0,0,0"
-                       VerticalAlignment="Center"
-                       Text="💠"
-                       Visibility="{Binding ShowTranslationProBadge, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+            <Border Margin="6,0,0,0"
+                    Padding="5,1"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource MaterialDesign.Brush.Primary}"
+                    CornerRadius="4"
+                    Visibility="{Binding ShowTranslationProBadge, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock FontSize="10"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource MaterialDesign.Brush.Primary.Foreground}"
+                           Text="Pro"/>
+            </Border>
         </StackPanel>
         <ComboBox Margin="0,6,0,0"
                   DisplayMemberPath="Label"
@@ -43,5 +50,25 @@
                   ItemsSource="{Binding TranslationLanguages}"
                   SelectedValue="{Binding TranslationLanguage}"
                   SelectedValuePath="Code"/>
+        <Button Margin="0,14,0,0"
+                Padding="10,6"
+                HorizontalAlignment="Left"
+                Command="{Binding PreviewTranslationCommand}"
+                Content="Preview translation for this song"
+                Style="{StaticResource MaterialDesignOutlinedButton}"
+                Visibility="{Binding CanPreviewTranslation, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+        <TextBlock Margin="0,10,0,0"
+                   FontSize="12"
+                   Foreground="{DynamicResource MaterialDesignBodyLight}"
+                   Text="This preview shows translation for the current song. Unlock Pro to translate every song."
+                   TextWrapping="Wrap"
+                   Visibility="{Binding ShowTranslationPreviewHint, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+        <Button Margin="0,8,0,0"
+                Padding="10,6"
+                HorizontalAlignment="Left"
+                Command="{Binding UnlockProFromPreviewCommand}"
+                Content="Unlock Pro"
+                Style="{StaticResource MaterialDesignRaisedButton}"
+                Visibility="{Binding ShowTranslationPreviewHint, Converter={StaticResource BooleanToVisibilityConverter}}"/>
     </StackPanel>
 </Window>
