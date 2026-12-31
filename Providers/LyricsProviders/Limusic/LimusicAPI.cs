@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -15,7 +15,7 @@ internal static class LimusicAPI
 
     static LimusicAPI()
     {
-        _client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Lyrixound/2.1.0 (https://lyrixound.app/)");
+        _client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Lyrixound/2.2.0 (https://lyrixound.app/)");
     }
 
     public static Task<string> GetLyricsJsonAsync(string videoId) =>

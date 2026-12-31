@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -11,7 +11,7 @@ namespace LyricsProviders.LrcRed;
 internal static class LrcRedAPI
 {
     // lrc.red requires an identifying User-Agent with a link and contact address.
-    internal const string UserAgent = "Lyrixound/2.1.0 (https://lyrixound.app/; a.arekhva@gmail.com)";
+    internal const string UserAgent = "Lyrixound/2.2.0 (https://lyrixound.app/; a.arekhva@gmail.com)";
 
     private static readonly HttpClient _client = new()
     {

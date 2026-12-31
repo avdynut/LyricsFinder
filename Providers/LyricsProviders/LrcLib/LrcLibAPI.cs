@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -18,7 +18,7 @@ public static class LrcLibAPI
 
     static LrcLibAPI()
     {
-        _client.DefaultRequestHeaders.Add("User-Agent", "Lyrixound/2.1.0 (https://lyrixound.app/)");
+        _client.DefaultRequestHeaders.Add("User-Agent", "Lyrixound/2.2.0 (https://lyrixound.app/)");
     }
 
     /// <summary>
