@@ -190,7 +190,7 @@ namespace Lyrixound.ViewModels
             string.Equals(ProviderName, "lrc.red", StringComparison.OrdinalIgnoreCase)
             && Track.Lyrics?.Source != null;
         public Uri LrcRedCreditUri => Track.Lyrics?.Source;
-        public string InstrumentalStatusText => "Instrumental";
+        public string InstrumentalStatusText => "[INSTRUMENTAL]";
         public bool ShowInstrumentalStatus =>
             Track.IsInstrumental && LyricsOverlayVisibility.ShowLyricsBody(true, IsOverlayActive);
 
