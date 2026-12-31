@@ -71,6 +71,7 @@ namespace Lyrixound
             Directory.CreateDirectory(_dataFolder);
 #endif
             _logger.Info($"Start {AppNameWithVersion}. Data folder={_dataFolder}");
+            LyricsProviders.MusixMatch.MusixmatchAPI.SetCacheDirectory(_dataFolder);
 
             _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{AppName}.Activate");
             _instanceMutex = new Mutex(false, $@"Local\{AppName}");

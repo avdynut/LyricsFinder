@@ -21,9 +21,13 @@ public class FunnelAnalytics
     {
         if (_settings.FirstLaunchUtc == null)
         {
+            var existingInstall = _settings.LaunchCount > 0;
             _settings.FirstLaunchUtc = DateTime.UtcNow;
+            if (existingInstall)
+                _settings.FirstLyricsShown = true;
             _settings.Save();
-            Track(AnalyticsEventMapper.FirstRun());
+            if (!existingInstall)
+                Track(AnalyticsEventMapper.FirstRun());
         }
 
         Track(AnalyticsEventMapper.AppStart());
