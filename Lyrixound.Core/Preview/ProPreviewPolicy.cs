@@ -12,6 +12,8 @@ public sealed class ProPreviewPolicy
 
     public string ActiveTranslationSongKey { get; set; }
 
+    public bool TranslationPreviewCounted { get; private set; }
+
     public bool StylePreviewActive { get; set; }
 
     public bool CanOfferPreview => FirstLyricsShown;
@@ -35,9 +37,19 @@ public sealed class ProPreviewPolicy
         if (!string.Equals(ActiveTranslationSongKey, songKey, StringComparison.Ordinal))
         {
             ActiveTranslationSongKey = songKey;
-            TranslationPreviewSongsUsed++;
+            TranslationPreviewCounted = false;
         }
 
+        return true;
+    }
+
+    public bool ConfirmTranslationPreviewDisplayed()
+    {
+        if (string.IsNullOrEmpty(ActiveTranslationSongKey) || TranslationPreviewCounted)
+            return false;
+
+        TranslationPreviewSongsUsed++;
+        TranslationPreviewCounted = true;
         return true;
     }
 
@@ -58,6 +70,7 @@ public sealed class ProPreviewPolicy
             return false;
 
         ActiveTranslationSongKey = null;
+        TranslationPreviewCounted = false;
         return true;
     }
 
