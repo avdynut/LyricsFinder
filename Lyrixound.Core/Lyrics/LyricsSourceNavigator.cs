@@ -10,6 +10,7 @@ public sealed class LyricsSourceResult
     public string Text { get; init; }
     public bool IsSynced { get; init; }
     public bool IsInstrumental { get; init; }
+    public bool IsCaptions { get; init; }
     public int LineCount { get; init; }
     public Uri Source { get; init; }
     public string MusixmatchCommonTrackId { get; init; }
@@ -97,11 +98,18 @@ public sealed class LyricsSourceNavigator
 
     private int IndexOfAutomaticChoice()
     {
-        var synced = _results.FindIndex(result => result.IsSynced);
+        var synced = _results.FindIndex(result => result.IsSynced && !result.IsCaptions);
         if (synced >= 0)
             return synced;
 
-        var lyrics = _results.FindIndex(result => !result.IsInstrumental);
-        return lyrics >= 0 ? lyrics : 0;
+        var lyrics = _results.FindIndex(result => !result.IsInstrumental && !result.IsCaptions);
+        if (lyrics >= 0)
+            return lyrics;
+
+        var captions = _results.FindIndex(result => result.IsCaptions);
+        if (captions >= 0)
+            return captions;
+
+        return 0;
     }
 }

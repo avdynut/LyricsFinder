@@ -1085,13 +1085,13 @@ namespace Lyrixound.Views
 
         private void UpdateFirstLaunchHint()
         {
-            if (FirstLaunchHint == null)
+            if (EmptyStateHint == null)
                 return;
 
             var viewModel = DataContext as ViewModels.MainWindowViewModel;
             if (viewModel != null)
                 viewModel.IsOverlayActive = IsActive;
-            FirstLaunchHint.Visibility = viewModel?.ShowEmptyState == true ? Visibility.Visible : Visibility.Collapsed;
+            EmptyStateHint.Visibility = viewModel?.ShowEmptyState == true ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void NotifyLyricsVisibleIfNeeded()

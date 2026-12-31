@@ -80,6 +80,23 @@ public class LyricsSourceNavigatorTests
     }
 
     [TestMethod]
+    public void CaptionsLoseToUnsyncedRealLyricsUnlessUserPicked()
+    {
+        var navigator = new LyricsSourceNavigator();
+        navigator.Add(new LyricsSourceResult
+        {
+            Provider = "YouTube Captions",
+            Text = "[00:01.00]caption",
+            IsSynced = true,
+            IsCaptions = true
+        });
+        Assert.AreEqual("YouTube Captions", navigator.Current.Provider);
+
+        navigator.Add(Plain("lyrics.ovh", "verse"));
+        Assert.AreEqual("lyrics.ovh", navigator.Current.Provider);
+    }
+
+    [TestMethod]
     public void PlainLyricsBeatInstrumentalAndSingleResultCannotMove()
     {
         var navigator = new LyricsSourceNavigator();
