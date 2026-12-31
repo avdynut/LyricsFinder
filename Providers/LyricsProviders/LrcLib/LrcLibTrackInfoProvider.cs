@@ -96,6 +96,7 @@ public class LrcLibTrackInfoProvider : ITrackInfoProvider
         ILyric best = null;
         var bestScore = 0;
         var bestIsSynced = false;
+        var bestIsInstrumental = false;
         double? bestDurationDelta = null;
         var querySeconds = TrackDuration.IsSongLength(trackInfo.Duration)
             ? trackInfo.Duration.Value.TotalSeconds
@@ -114,12 +115,14 @@ public class LrcLibTrackInfoProvider : ITrackInfoProvider
                 continue;
 
             var isSynced = lyrics is SyncedLyric;
+            var isInstrumental = lyrics is InstrumentalLyric;
             var durationDelta = DurationDelta(result, querySeconds);
-            if (best == null || IsBetterMatch(score, isSynced, durationDelta, bestScore, bestIsSynced, bestDurationDelta))
+            if (best == null || IsBetterMatch(score, isSynced, isInstrumental, durationDelta, bestScore, bestIsSynced, bestIsInstrumental, bestDurationDelta))
             {
                 best = lyrics;
                 bestScore = score;
                 bestIsSynced = isSynced;
+                bestIsInstrumental = isInstrumental;
                 bestDurationDelta = durationDelta;
                 matchedTitle = resultTitle;
                 matchedArtist = resultArtist;
@@ -132,9 +135,11 @@ public class LrcLibTrackInfoProvider : ITrackInfoProvider
     private static bool IsBetterMatch(
         int score,
         bool isSynced,
+        bool isInstrumental,
         double? durationDelta,
         int bestScore,
         bool bestIsSynced,
+        bool bestIsInstrumental,
         double? bestDurationDelta)
     {
         if (score != bestScore)
@@ -144,7 +149,10 @@ public class LrcLibTrackInfoProvider : ITrackInfoProvider
         if (durationCompare != 0)
             return durationCompare < 0;
 
-        return isSynced && !bestIsSynced;
+        if (isSynced != bestIsSynced)
+            return isSynced;
+
+        return bestIsInstrumental && !isInstrumental;
     }
 
     private static int CompareDurationDelta(double? candidate, double? currentBest)
@@ -188,7 +196,7 @@ public class LrcLibTrackInfoProvider : ITrackInfoProvider
         if (result.TryGetProperty("instrumental", out var instrumentalProperty) &&
             instrumentalProperty.GetBoolean())
         {
-            return new NoneLyric("Track is instrumental");
+            return new InstrumentalLyric();
         }
 
         if (result.TryGetProperty("syncedLyrics", out var syncedLyricsProperty) &&

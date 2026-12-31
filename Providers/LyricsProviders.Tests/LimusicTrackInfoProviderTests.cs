@@ -30,4 +30,11 @@ public class LimusicTrackInfoProviderTests
         const string json = """{ "video_id": "aaaaaaaaaaa", "lines": [ { "time_ms": 1000, "text": "Hi" } ] }""";
         Assert.IsNull(LimusicTrackInfoProvider.TryConvertToLrc(json, "kJQP7kiw5Fk"));
     }
+
+    [TestMethod]
+    public void InstrumentalResponseUsesMarker()
+    {
+        const string json = """{ "video_id": "kJQP7kiw5Fk", "instrumental": true, "lines": [] }""";
+        Assert.AreEqual("[INSTRUMENTAL]", LimusicTrackInfoProvider.TryConvertToLrc(json, "kJQP7kiw5Fk"));
+    }
 }

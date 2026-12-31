@@ -94,6 +94,12 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
                 lyricsText = await TryGetUnsyncedLyricsAsync(commontrackId, mxmTrackId);
             }
 
+            if (IsInstrumentalLyrics(lyricsText))
+            {
+                track.Lyrics = new InstrumentalLyric { Source = sourceUri };
+                return track;
+            }
+
             if (string.IsNullOrEmpty(lyricsText))
             {
                 throw new LyricsNotFoundException("Musixmatch returned no lyrics for the matched track.");
@@ -110,6 +116,17 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
         }
 
         return track;
+    }
+
+    private static bool IsInstrumentalLyrics(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+
+        var trimmed = text.Trim();
+        return trimmed.Equals("[Instrumental]", StringComparison.OrdinalIgnoreCase)
+               || trimmed.Equals("Instrumental", StringComparison.OrdinalIgnoreCase)
+               || trimmed.Equals(InstrumentalLyric.Marker, StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task<string> TryGetUnsyncedLyricsAsync(string commontrackId, string trackId)
