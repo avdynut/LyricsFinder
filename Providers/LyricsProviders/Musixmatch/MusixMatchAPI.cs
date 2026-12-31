@@ -1,4 +1,5 @@
-﻿using System;
+﻿using LyricsFinder.Core.LyricTypes;
+using System;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -68,14 +69,17 @@ public static class MusixmatchAPI
     internal static bool IsCaptchaHint(string hint) =>
         string.Equals(hint, "captcha", StringComparison.OrdinalIgnoreCase);
 
-    private static async Task<string> EnsureUserTokenAsync(bool forceRefresh = false)
+    private static Task<string> EnsureUserTokenAsync(bool forceRefresh = false) =>
+        EnsureUserTokenAsync(forceRefresh, CancellationToken.None);
+
+    private static async Task<string> EnsureUserTokenAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
         ThrowIfCoolingDown();
 
         if (!forceRefresh && HasFreshToken())
             return _userToken;
 
-        await _tokenLock.WaitAsync();
+        await _tokenLock.WaitAsync(cancellationToken);
         try
         {
             ThrowIfCoolingDown();
@@ -83,7 +87,7 @@ public static class MusixmatchAPI
             if (!forceRefresh && HasFreshToken())
                 return _userToken;
 
-            using var doc = await FetchJsonAsync($"token.get?app_id={AppId}", appendUserToken: false);
+            using var doc = await FetchJsonAsync($"token.get?app_id={AppId}", appendUserToken: false, cancellationToken);
             var header = doc.RootElement.GetProperty("message").GetProperty("header");
             var statusCode = header.GetProperty("status_code").GetInt32();
             var hint = header.TryGetProperty("hint", out var hintProp) ? hintProp.GetString() : null;
@@ -121,7 +125,7 @@ public static class MusixmatchAPI
     private static void ThrowIfCoolingDown()
     {
         if (IsCaptchaCoolingDown)
-            throw new Exception("Musixmatch is cooling down after a captcha challenge.");
+            throw new LyricsNotFoundException("Musixmatch is cooling down after a captcha challenge.");
     }
 
     private static void BeginCaptchaCooldown()
@@ -132,17 +136,20 @@ public static class MusixmatchAPI
         TryDeleteCachedToken();
     }
 
-    private static async Task<JsonDocument> FetchJsonAsync(string endpointQuery, bool appendUserToken)
+    private static Task<JsonDocument> FetchJsonAsync(string endpointQuery, bool appendUserToken) =>
+        FetchJsonAsync(endpointQuery, appendUserToken, CancellationToken.None);
+
+    private static async Task<JsonDocument> FetchJsonAsync(string endpointQuery, bool appendUserToken, CancellationToken cancellationToken)
     {
         var url = BaseUrl + endpointQuery;
         if (appendUserToken)
         {
-            var token = await EnsureUserTokenAsync();
+            var token = await EnsureUserTokenAsync(false, cancellationToken);
             url += $"&usertoken={WebUtility.UrlEncode(token)}";
         }
 
-        using var response = await _client.GetAsync(url);
-        var payload = await response.Content.ReadAsStringAsync();
+        using var response = await _client.GetAsync(url, cancellationToken);
+        var payload = await response.Content.ReadAsStringAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(payload))
             throw new HttpRequestException($"Musixmatch returned HTTP {(int)response.StatusCode} with an empty body.");
 
@@ -165,9 +172,12 @@ public static class MusixmatchAPI
         return true;
     }
 
-    private static async Task<JsonDocument> MakeRequestAsync(string endpointQuery)
+    private static Task<JsonDocument> MakeRequestAsync(string endpointQuery) =>
+        MakeRequestAsync(endpointQuery, CancellationToken.None);
+
+    private static async Task<JsonDocument> MakeRequestAsync(string endpointQuery, CancellationToken cancellationToken)
     {
-        var doc = await FetchJsonAsync(endpointQuery, appendUserToken: true);
+        var doc = await FetchJsonAsync(endpointQuery, appendUserToken: true, cancellationToken);
         if (!TryReadUnauthorizedHint(doc, out var hint))
             return doc;
 
@@ -175,19 +185,28 @@ public static class MusixmatchAPI
         {
             doc.Dispose();
             BeginCaptchaCooldown();
-            throw new Exception("Musixmatch token.get failed with status 401 (captcha)");
+            throw new LyricsNotFoundException("Musixmatch is cooling down after a captcha challenge.");
         }
 
         doc.Dispose();
         _userToken = null;
         _tokenExpiresUtc = DateTime.MinValue;
-        await EnsureUserTokenAsync(forceRefresh: true);
-        return await FetchJsonAsync(endpointQuery, appendUserToken: true);
+        await EnsureUserTokenAsync(true, cancellationToken);
+        return await FetchJsonAsync(endpointQuery, appendUserToken: true, cancellationToken);
+    }
+
+    private static string _cacheDirectory;
+
+    public static void SetCacheDirectory(string directory)
+    {
+        _cacheDirectory = directory;
     }
 
     private static string TokenCachePath()
     {
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lyrixound");
+        var folder = !string.IsNullOrWhiteSpace(_cacheDirectory)
+            ? _cacheDirectory
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lyrixound");
         return Path.Combine(folder, "musixmatch_token.json");
     }
 
@@ -243,18 +262,24 @@ public static class MusixmatchAPI
         }
     }
 
-    public static async Task<JsonDocument> GetMacroSubtitlesAsync(string artist, string title)
+    public static Task<JsonDocument> GetMacroSubtitlesAsync(string artist, string title) =>
+        GetMacroSubtitlesAsync(artist, title, CancellationToken.None);
+
+    public static async Task<JsonDocument> GetMacroSubtitlesAsync(string artist, string title, CancellationToken cancellationToken)
     {
         string url =
             $"macro.subtitles.get?format=json&namespace=lyrics_richsynched&subtitle_format=lrc&app_id={AppId}" +
             $"&q_artist={WebUtility.UrlEncode(artist)}&q_track={WebUtility.UrlEncode(title)}";
-        return await MakeRequestAsync(url);
+        return await MakeRequestAsync(url, cancellationToken);
     }
 
-    public static async Task<JsonDocument> SearchTracksAsync(string query, int page = 1)
+    public static Task<JsonDocument> SearchTracksAsync(string query, int page = 1) =>
+        SearchTracksAsync(query, page, CancellationToken.None);
+
+    public static async Task<JsonDocument> SearchTracksAsync(string query, int page, CancellationToken cancellationToken)
     {
         string url = $"track.search?app_id={AppId}&format=json&q={WebUtility.UrlEncode(query)}&f_has_lyrics=true&page_size=5&page={page}";
-        return await MakeRequestAsync(url);
+        return await MakeRequestAsync(url, cancellationToken);
     }
 
     public static async Task<JsonDocument> GetTrackLyricsAsync(
@@ -271,6 +296,9 @@ public static class MusixmatchAPI
         string url = $"track.lyrics.get?app_id={AppId}&format=json&{param}";
         return await MakeRequestAsync(url);
     }
+
+    public static Task<JsonDocument> GetTrackLyricsAsync(string commontrackId, string trackIsrc, string trackId, CancellationToken cancellationToken) =>
+        GetTrackLyricsAsync(commontrackId, trackIsrc, trackId);
 
     public static async Task<JsonDocument> GetTrackSubtitleAsync(
         string commontrackId = null,

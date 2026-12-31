@@ -2,6 +2,7 @@ using System;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 
@@ -22,21 +23,22 @@ internal static class LrcRedAPI
         _client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", UserAgent);
     }
 
-    public static async Task<JsonDocument> SearchAsync(string query)
+    public static Task<JsonDocument> SearchAsync(string query) =>
+        SearchAsync(query, CancellationToken.None);
+
+    public static async Task<JsonDocument> SearchAsync(string query, CancellationToken cancellationToken)
     {
         var url = "https://lrc.red/search.json?q=" + HttpUtility.UrlEncode(query);
-        var response = await _client.GetStringAsync(url);
-        return JsonDocument.Parse(response);
+        var doc = await ProviderHttp.GetJsonAsync(_client, url, cancellationToken);
+        return doc ?? JsonDocument.Parse("{\"hits\":[]}");
     }
 
-    public static async Task<string> GetLrcAsync(string isrc)
+    public static Task<string> GetLrcAsync(string isrc) =>
+        GetLrcAsync(isrc, CancellationToken.None);
+
+    public static async Task<string> GetLrcAsync(string isrc, CancellationToken cancellationToken)
     {
         var url = "https://lrc.red/s/" + Uri.EscapeDataString(isrc) + ".lrc";
-        using var response = await _client.GetAsync(url);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-            return null;
-
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsStringAsync();
+        return await ProviderHttp.GetStringAsync(_client, url, cancellationToken);
     }
 }

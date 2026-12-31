@@ -2,6 +2,7 @@ using LyricsFinder.Core;
 using LyricsFinder.Core.LyricTypes;
 using NLog;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace LyricsProviders.BetterLyrics;
@@ -13,12 +14,15 @@ public class BetterLyricsTrackInfoProvider : ITrackInfoProvider
     public const string Name = "BetterLyrics";
     public string DisplayName => Name;
 
-    public async Task<Track> FindTrackAsync(TrackInfo trackInfo)
+    public Task<Track> FindTrackAsync(TrackInfo trackInfo) =>
+        FindTrackAsync(trackInfo, CancellationToken.None);
+
+    public async Task<Track> FindTrackAsync(TrackInfo trackInfo, CancellationToken cancellationToken)
     {
         var track = new Track(trackInfo);
         try
         {
-            var ttml = await BetterLyricsAPI.GetTtmlAsync(trackInfo.Title, trackInfo.Artist, trackInfo.Album, trackInfo.Duration);
+            var ttml = await BetterLyricsAPI.GetTtmlAsync(trackInfo.Title, trackInfo.Artist, trackInfo.Album, trackInfo.Duration, cancellationToken);
             var lrc = LyricTextConverter.TtmlToLrc(ttml);
             if (string.IsNullOrWhiteSpace(lrc))
             {
@@ -30,7 +34,7 @@ public class BetterLyricsTrackInfoProvider : ITrackInfoProvider
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Error fetching lyrics from BetterLyrics");
+            ProviderLog.WriteFailure(_logger, DisplayName, ex);
             track.Lyrics = NoneLyric.FromException(ex);
         }
 

@@ -3,6 +3,7 @@ using LyricsFinder.Core.LyricTypes;
 using NLog;
 using System;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace LyricsProviders.LrcRed;
@@ -14,20 +15,23 @@ public class LrcRedTrackInfoProvider : ITrackInfoProvider
     public const string Name = "lrc.red";
     public string DisplayName => Name;
 
-    public async Task<Track> FindTrackAsync(TrackInfo trackInfo)
+    public Task<Track> FindTrackAsync(TrackInfo trackInfo) =>
+        FindTrackAsync(trackInfo, CancellationToken.None);
+
+    public async Task<Track> FindTrackAsync(TrackInfo trackInfo, CancellationToken cancellationToken)
     {
         var track = new Track(trackInfo);
         try
         {
             var query = $"{trackInfo.Title} {trackInfo.Artist}".Trim();
-            using var searchDoc = await LrcRedAPI.SearchAsync(query);
+            using var searchDoc = await LrcRedAPI.SearchAsync(query, cancellationToken);
             if (!TryPickHit(searchDoc.RootElement, trackInfo, out var isrc, out var title, out var artist))
             {
                 track.Lyrics = new NoneLyric("No lyrics found");
                 return track;
             }
 
-            var lrc = LyricTextConverter.ToLineLrc(await LrcRedAPI.GetLrcAsync(isrc));
+            var lrc = LyricTextConverter.ToLineLrc(await LrcRedAPI.GetLrcAsync(isrc, cancellationToken));
             if (string.IsNullOrWhiteSpace(lrc))
             {
                 track.Lyrics = new NoneLyric("No lyrics found");
@@ -46,7 +50,7 @@ public class LrcRedTrackInfoProvider : ITrackInfoProvider
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Error fetching lyrics from lrc.red");
+            ProviderLog.WriteFailure(_logger, DisplayName, ex);
             track.Lyrics = NoneLyric.FromException(ex);
         }
 
@@ -88,10 +92,7 @@ public class LrcRedTrackInfoProvider : ITrackInfoProvider
             if (querySeconds is { } expected && hit.TryGetProperty("duration", out var durationProp) && durationProp.TryGetDouble(out var seconds) && seconds > 0)
                 durationDelta = Math.Abs(seconds - expected);
 
-            if (best == null ||
-                (exactTitle && !bestExactTitle) ||
-                (exactTitle == bestExactTitle && score > bestScore) ||
-                (exactTitle == bestExactTitle && score == bestScore && IsCloser(durationDelta, bestDurationDelta)))
+            if (SearchHitPicker.IsBetter(exactTitle, score, durationDelta, bestExactTitle, bestScore, bestDurationDelta, best != null))
             {
                 best = hit;
                 bestScore = score;
@@ -107,14 +108,5 @@ public class LrcRedTrackInfoProvider : ITrackInfoProvider
         title = chosen.TryGetProperty("title", out var chosenTitle) ? chosenTitle.GetString() : null;
         artist = chosen.TryGetProperty("artist", out var chosenArtist) ? chosenArtist.GetString() : null;
         return !string.IsNullOrWhiteSpace(isrc);
-    }
-
-    private static bool IsCloser(double? candidate, double? currentBest)
-    {
-        if (candidate is null)
-            return false;
-        if (currentBest is null)
-            return true;
-        return candidate.Value < currentBest.Value;
     }
 }

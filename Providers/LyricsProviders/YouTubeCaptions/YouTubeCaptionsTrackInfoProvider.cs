@@ -3,6 +3,7 @@ using LyricsFinder.Core.LyricTypes;
 using NLog;
 using System;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace LyricsProviders.YouTubeCaptions;
@@ -14,7 +15,10 @@ public class YouTubeCaptionsTrackInfoProvider : ITrackInfoProvider
     public const string Name = "YouTube Captions";
     public string DisplayName => Name;
 
-    public async Task<Track> FindTrackAsync(TrackInfo trackInfo)
+    public Task<Track> FindTrackAsync(TrackInfo trackInfo) =>
+        FindTrackAsync(trackInfo, CancellationToken.None);
+
+    public async Task<Track> FindTrackAsync(TrackInfo trackInfo, CancellationToken cancellationToken)
     {
         var track = new Track(trackInfo);
         try
@@ -22,7 +26,7 @@ public class YouTubeCaptionsTrackInfoProvider : ITrackInfoProvider
             _logger.Debug($"YouTube Captions checking player '{trackInfo?.PlayerId}', video id '{trackInfo?.YouTubeVideoId}', {trackInfo?.Artist} - {trackInfo?.Title}");
             if (!YouTubePlayback.IsPossibleYouTubeSource(trackInfo))
             {
-                _logger.Debug("YouTube Captions skipped: player is not YouTube or a browser");
+                _logger.Debug("YouTube Captions skipped: not a YouTube source");
                 track.Lyrics = new NoneLyric("YouTube captions are only used for YouTube tracks");
                 return track;
             }
@@ -30,23 +34,14 @@ public class YouTubeCaptionsTrackInfoProvider : ITrackInfoProvider
             var videoId = trackInfo.YouTubeVideoId;
             if (string.IsNullOrWhiteSpace(videoId))
             {
-                _logger.Debug("YouTube Captions has no video id, searching by title and channel");
-                videoId = await YouTubeCaptionsAPI.SearchVideoIdAsync(trackInfo);
-            }
-            else
-            {
-                _logger.Debug($"YouTube Captions using supplied video id {videoId}");
-            }
-
-            if (string.IsNullOrWhiteSpace(videoId))
-            {
                 _logger.Debug("YouTube Captions not found: no video id");
                 track.Lyrics = new NoneLyric("No YouTube video id");
                 return track;
             }
 
+            _logger.Debug($"YouTube Captions using video id {videoId}");
             var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-            var lrc = await YouTubeCaptionsAPI.GetCaptionsLrcAsync(videoId, language);
+            var lrc = await YouTubeCaptionsAPI.GetCaptionsLrcAsync(videoId, language, cancellationToken);
             if (string.IsNullOrWhiteSpace(lrc))
             {
                 _logger.Debug($"YouTube Captions not found for {videoId}");
@@ -63,7 +58,7 @@ public class YouTubeCaptionsTrackInfoProvider : ITrackInfoProvider
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Error fetching lyrics from YouTube Captions");
+            ProviderLog.WriteFailure(_logger, DisplayName, ex);
             track.Lyrics = NoneLyric.FromException(ex);
         }
 
