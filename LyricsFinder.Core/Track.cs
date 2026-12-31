@@ -39,7 +39,9 @@ namespace LyricsFinder.Core
             return other != null &&
                    Artist == other.Artist &&
                    Title == other.Title &&
-                   Album == other.Album;
+                   Album == other.Album &&
+                   PlayerId == other.PlayerId &&
+                   YouTubeVideoId == other.YouTubeVideoId;
         }
 
         public override int GetHashCode()
@@ -48,6 +50,8 @@ namespace LyricsFinder.Core
             hashCode = hashCode * -1521134295 + EqualityComparer<string>.Default.GetHashCode(Artist);
             hashCode = hashCode * -1521134295 + EqualityComparer<string>.Default.GetHashCode(Title);
             hashCode = hashCode * -1521134295 + EqualityComparer<string>.Default.GetHashCode(Album);
+            hashCode = hashCode * -1521134295 + EqualityComparer<string>.Default.GetHashCode(PlayerId);
+            hashCode = hashCode * -1521134295 + EqualityComparer<string>.Default.GetHashCode(YouTubeVideoId);
             return hashCode;
         }
 

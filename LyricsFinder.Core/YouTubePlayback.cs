@@ -5,8 +5,8 @@ namespace LyricsFinder.Core
 {
     /// <summary>
     /// Detects YouTube playback from SMTC player ids and extracts video ids.
-    /// Browser sessions do not include the site, so those players are treated as
-    /// possible YouTube sources and resolved later by search.
+    /// Browser sessions do not include the site, so those players stay eligible
+    /// and the video is resolved later by a stricter search.
     /// </summary>
     public static partial class YouTubePlayback
     {
@@ -41,12 +41,22 @@ namespace LyricsFinder.Core
             if (!string.IsNullOrWhiteSpace(trackInfo.YouTubeVideoId))
                 return true;
 
-            if (IsYouTubePlayer(trackInfo.PlayerId) || IsBrowserPlayer(trackInfo.PlayerId))
+            if (IsYouTubePlayer(trackInfo.PlayerId))
                 return true;
 
-            return Contains(trackInfo.Album, "youtube")
-                   || !string.IsNullOrWhiteSpace(TryExtractVideoId(trackInfo.Title))
-                   || !string.IsNullOrWhiteSpace(TryExtractVideoId(trackInfo.Album));
+            if (!string.IsNullOrWhiteSpace(TryExtractVideoId(trackInfo.Title))
+                || !string.IsNullOrWhiteSpace(TryExtractVideoId(trackInfo.Album))
+                || !string.IsNullOrWhiteSpace(TryExtractVideoId(trackInfo.Artist)))
+            {
+                return true;
+            }
+
+            if (Contains(trackInfo.Album, "youtube"))
+                return true;
+
+            // Chrome/Edge YouTube sessions usually have no URL, so browsers stay eligible.
+            // Search later requires a stronger title/artist/duration match.
+            return IsBrowserPlayer(trackInfo.PlayerId);
         }
 
         public static string TryExtractVideoId(string value)
@@ -54,12 +64,30 @@ namespace LyricsFinder.Core
             if (string.IsNullOrWhiteSpace(value))
                 return null;
 
-            var trimmed = value.Trim();
-            if (VideoIdOnlyRegex().IsMatch(trimmed))
-                return trimmed;
-
-            var match = VideoIdRegex().Match(trimmed);
+            var match = VideoIdRegex().Match(value.Trim());
             return match.Success ? match.Groups[1].Value : null;
+        }
+
+        public static string TryExtractBareVideoId(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
+
+            var trimmed = value.Trim();
+            return VideoIdOnlyRegex().IsMatch(trimmed) ? trimmed : null;
+        }
+
+        public static string TryExtractVideoIdFromTrack(TrackInfo trackInfo)
+        {
+            if (trackInfo == null)
+                return null;
+
+            if (!string.IsNullOrWhiteSpace(trackInfo.YouTubeVideoId))
+                return trackInfo.YouTubeVideoId;
+
+            return TryExtractVideoId(trackInfo.Title)
+                   ?? TryExtractVideoId(trackInfo.Album)
+                   ?? TryExtractVideoId(trackInfo.Artist);
         }
 
         private static bool Contains(string value, string fragment)
