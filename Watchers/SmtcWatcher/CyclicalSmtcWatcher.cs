@@ -95,7 +95,10 @@ namespace SmtcWatcher
                     Genres = mp.Genres,
                     Thumbnail = mp.Thumbnail,
                     Duration = TryGetTrackDuration(),
-                    PlayerId = PlayerId
+                    PlayerId = PlayerId,
+                    YouTubeVideoId = YouTubePlayback.TryExtractVideoId(mp.Title)
+                                     ?? YouTubePlayback.TryExtractVideoId(mp.AlbumTitle)
+                                     ?? YouTubePlayback.TryExtractVideoId(mp.Artist)
                 };
 
                 if (Track != null && Track.Equals(next))
