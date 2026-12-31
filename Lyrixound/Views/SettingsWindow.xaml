@@ -28,11 +28,14 @@
                 <CheckBox md:CheckBoxAssist.CheckBoxSize="20" IsChecked="{Binding IsEnabled}">
                     <CheckBox.Content>
                         <StackPanel Orientation="Horizontal">
-                            <Image Width="24"
-                                   Height="24"
-                                   Source="{Binding Name, Converter={StaticResource NameToIconUriConverter}}"/>
-                            <TextBlock Margin="4,0"
-                                       VerticalAlignment="Center"
+                            <Border Width="24"
+                                    Height="24"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center">
+                                <Image Stretch="Uniform"
+                                       Source="{Binding Name, Converter={StaticResource NameToIconUriConverter}}"/>
+                            </Border>
+                            <TextBlock VerticalAlignment="Center"
                                        Text="{Binding Name}"/>
                         </StackPanel>
                     </CheckBox.Content>
