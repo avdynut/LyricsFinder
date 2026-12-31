@@ -2,6 +2,7 @@ using System;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 
@@ -19,7 +20,10 @@ internal static class KuGouAPI
         _client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
     }
 
-    public static async Task<JsonDocument> SearchAsync(string artist, string title, TimeSpan? duration)
+    public static Task<JsonDocument> SearchAsync(string artist, string title, TimeSpan? duration) =>
+        SearchAsync(artist, title, duration, CancellationToken.None);
+
+    public static async Task<JsonDocument> SearchAsync(string artist, string title, TimeSpan? duration, CancellationToken cancellationToken)
     {
         var keyword = string.IsNullOrWhiteSpace(artist) ? title : $"{artist} - {title}";
         var url = "https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&hash=" +
@@ -27,14 +31,17 @@ internal static class KuGouAPI
         if (duration is { } length && length > TimeSpan.Zero)
             url += $"&duration={(int)Math.Round(length.TotalMilliseconds)}";
 
-        return await GetJsonAsync(url);
+        return await GetJsonAsync(url, cancellationToken);
     }
 
-    public static async Task<string> DownloadLrcAsync(string id, string accessKey)
+    public static Task<string> DownloadLrcAsync(string id, string accessKey) =>
+        DownloadLrcAsync(id, accessKey, CancellationToken.None);
+
+    public static async Task<string> DownloadLrcAsync(string id, string accessKey, CancellationToken cancellationToken)
     {
         var url = "https://lyrics.kugou.com/download?ver=1&client=pc&fmt=lrc&charset=utf8" +
                   $"&id={HttpUtility.UrlEncode(id)}&accesskey={HttpUtility.UrlEncode(accessKey)}";
-        using var doc = await GetJsonAsync(url);
+        using var doc = await GetJsonAsync(url, cancellationToken);
         var root = doc.RootElement;
         if (!root.TryGetProperty("status", out var status) || status.GetInt32() != 200)
             return null;
@@ -55,9 +62,9 @@ internal static class KuGouAPI
         }
     }
 
-    private static async Task<JsonDocument> GetJsonAsync(string url)
+    private static async Task<JsonDocument> GetJsonAsync(string url, CancellationToken cancellationToken)
     {
-        var response = await _client.GetStringAsync(url);
-        return JsonDocument.Parse(response);
+        var doc = await ProviderHttp.GetJsonAsync(_client, url, cancellationToken);
+        return doc ?? JsonDocument.Parse("{}");
     }
 }

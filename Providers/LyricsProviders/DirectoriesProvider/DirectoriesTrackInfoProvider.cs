@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace LyricsProviders.DirectoriesProvider
@@ -31,7 +32,10 @@ namespace LyricsProviders.DirectoriesProvider
             Settings.LyricsDirectories.ForEach(x => CheckFolder(x));
         }
 
-        public async Task<Track> FindTrackAsync(TrackInfo trackInfo)
+        public Task<Track> FindTrackAsync(TrackInfo trackInfo) =>
+            FindTrackAsync(trackInfo, CancellationToken.None);
+
+        public async Task<Track> FindTrackAsync(TrackInfo trackInfo, CancellationToken cancellationToken)
         {
             var track = new Track(trackInfo);
 
@@ -53,7 +57,7 @@ namespace LyricsProviders.DirectoriesProvider
                 // First, try to find .lrc files
                 foreach (var file in lrcFiles)
                 {
-                    var lyrics = await File.ReadAllTextAsync(file.FullName);
+                    var lyrics = await File.ReadAllTextAsync(file.FullName, cancellationToken);
                     if (lyrics.Length > 0)
                     {
                         // Check if it's actually in LRC format with timestamps
@@ -74,7 +78,7 @@ namespace LyricsProviders.DirectoriesProvider
                 // Then, try other files
                 foreach (var file in otherFiles)
                 {
-                    var lyrics = await File.ReadAllTextAsync(file.FullName);
+                    var lyrics = await File.ReadAllTextAsync(file.FullName, cancellationToken);
                     if (lyrics.Length > 0)
                     {
                         // Check if the content is in LRC format (even if not .lrc extension)

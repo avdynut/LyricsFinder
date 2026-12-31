@@ -6,6 +6,7 @@ using System;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace LyricsProviders.MusixMatch;
@@ -17,7 +18,10 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
     public const string Name = "Musixmatch";
     public string DisplayName => Name;
 
-    public async Task<Track> FindTrackAsync(TrackInfo trackInfo)
+    public Task<Track> FindTrackAsync(TrackInfo trackInfo) =>
+        FindTrackAsync(trackInfo, CancellationToken.None);
+
+    public async Task<Track> FindTrackAsync(TrackInfo trackInfo, CancellationToken cancellationToken)
     {
         var track = new Track(trackInfo);
         try
@@ -34,10 +38,11 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
             string matchedTitle;
             string matchedArtist;
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (MusixmatchAPI.IsCaptchaCoolingDown)
-                throw new Exception("Musixmatch is cooling down after a captcha challenge.");
+                throw new LyricsNotFoundException("Musixmatch is cooling down after a captcha challenge.");
 
-            using (var macroDoc = await MusixmatchAPI.GetMacroSubtitlesAsync(trackInfo.Artist, trackInfo.Title))
+            using (var macroDoc = await MusixmatchAPI.GetMacroSubtitlesAsync(trackInfo.Artist, trackInfo.Title, cancellationToken))
             {
                 var matcherOk = TryReadMatchedTrack(macroDoc.RootElement, out commontrackId, out mxmTrackId, out hasRichsync, out hasSubtitles, out sourceUri, out lyricsFromMacro, out subtitleFromMacro, out matchedTitle, out matchedArtist);
                 var matcherHasLyrics = hasRichsync || hasSubtitles == true || !string.IsNullOrEmpty(lyricsFromMacro) || !string.IsNullOrEmpty(subtitleFromMacro);
@@ -49,7 +54,7 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
                 {
                     lyricsFromMacro = null;
                     subtitleFromMacro = null;
-                    using var searchDoc = await MusixmatchAPI.SearchTracksAsync($"{trackInfo.Artist} {trackInfo.Title}");
+                    using var searchDoc = await MusixmatchAPI.SearchTracksAsync($"{trackInfo.Artist} {trackInfo.Title}", 1, cancellationToken);
                     if (!TryPickBestSearchTrack(searchDoc.RootElement, trackInfo, out commontrackId, out mxmTrackId, out hasRichsync, out hasSubtitles, out sourceUri, out matchedTitle, out matchedArtist))
                     {
                         throw new LyricsNotFoundException("Musixmatch search did not match the requested track.");
@@ -109,7 +114,7 @@ public class MusixmatchTrackInfoProvider : ITrackInfoProvider
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Error fetching lyrics from Musixmatch");
+            ProviderLog.WriteFailure(_logger, DisplayName, ex);
             track.MusixmatchCommonTrackId = null;
             track.MusixmatchTrackId = null;
             track.Lyrics = NoneLyric.FromException(ex);

@@ -1,6 +1,7 @@
 using System;
 using System.Net.Http;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 
@@ -17,7 +18,7 @@ public static class LrcLibAPI
 
     static LrcLibAPI()
     {
-        _client.DefaultRequestHeaders.Add("User-Agent", "Lyrixound/1.2.3 (https://github.com/avdynut/LyricsFinder)");
+        _client.DefaultRequestHeaders.Add("User-Agent", "Lyrixound/2.1.0 (https://lyrixound.app/)");
     }
 
     /// <summary>
@@ -28,7 +29,10 @@ public static class LrcLibAPI
     /// <param name="albumName">Name of the album, omitted when the player has none</param>
     /// <param name="duration">Track's duration in seconds</param>
     /// <returns>JsonDocument containing track lyrics or null if not found</returns>
-    public static async Task<JsonDocument> GetLyricsBySignature(string trackName, string artistName, string albumName, int duration)
+    public static Task<JsonDocument> GetLyricsBySignature(string trackName, string artistName, string albumName, int duration) =>
+        GetLyricsBySignature(trackName, artistName, albumName, duration, CancellationToken.None);
+
+    public static async Task<JsonDocument> GetLyricsBySignature(string trackName, string artistName, string albumName, int duration, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(trackName) || string.IsNullOrWhiteSpace(artistName) || duration <= 0)
             return null;
@@ -40,9 +44,12 @@ public static class LrcLibAPI
 
         try
         {
-            return await MakeRequestAsync(url);
+            var doc = await MakeRequestAsync(url, cancellationToken);
+            if (doc == null || doc.RootElement.ValueKind != JsonValueKind.Object)
+                return null;
+            return doc;
         }
-        catch (HttpRequestException ex) when (ex.Message.Contains("404"))
+        catch (HttpRequestException ex) when (ex.Message.Contains("404") || ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
             return null; // Track not found
         }
@@ -68,7 +75,7 @@ public static class LrcLibAPI
 
         try
         {
-            return await MakeRequestAsync(url);
+            return await MakeRequestAsync(url, CancellationToken.None);
         }
         catch (HttpRequestException ex) when (ex.Message.Contains("404"))
         {
@@ -87,7 +94,7 @@ public static class LrcLibAPI
 
         try
         {
-            return await MakeRequestAsync(url);
+            return await MakeRequestAsync(url, CancellationToken.None);
         }
         catch (HttpRequestException ex) when (ex.Message.Contains("404"))
         {
@@ -100,7 +107,10 @@ public static class LrcLibAPI
     /// </summary>
     /// <param name="query">Search for keyword present in ANY fields (track's title, artist name or album name)</param>
     /// <returns>JsonDocument containing search results (max 20 results)</returns>
-    public static async Task<JsonDocument> SearchLyrics(string query)
+    public static Task<JsonDocument> SearchLyrics(string query) =>
+        SearchLyrics(query, CancellationToken.None);
+
+    public static async Task<JsonDocument> SearchLyrics(string query, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(query))
         {
@@ -108,7 +118,7 @@ public static class LrcLibAPI
         }
 
         var url = $"search?q={HttpUtility.UrlEncode(query)}";
-        return await MakeRequestAsync(url);
+        return await MakeRequestAsync(url, cancellationToken) ?? JsonDocument.Parse("[]");
     }
 
     /// <summary>
@@ -118,7 +128,10 @@ public static class LrcLibAPI
     /// <param name="artistName">Search for keyword in track's artist name (optional)</param>
     /// <param name="albumName">Search for keyword in track's album name (optional)</param>
     /// <returns>JsonDocument containing search results (max 20 results)</returns>
-    public static async Task<JsonDocument> SearchLyricsByFields(string trackName = null, string artistName = null, string albumName = null)
+    public static Task<JsonDocument> SearchLyricsByFields(string trackName = null, string artistName = null, string albumName = null) =>
+        SearchLyricsByFields(trackName, artistName, albumName, CancellationToken.None);
+
+    public static async Task<JsonDocument> SearchLyricsByFields(string trackName, string artistName, string albumName, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(trackName))
         {
@@ -137,12 +150,12 @@ public static class LrcLibAPI
             url += $"&album_name={HttpUtility.UrlEncode(albumName)}";
         }
 
-        return await MakeRequestAsync(url);
+        return await MakeRequestAsync(url, cancellationToken) ?? JsonDocument.Parse("[]");
     }
 
-    private static async Task<JsonDocument> MakeRequestAsync(string url)
+    private static async Task<JsonDocument> MakeRequestAsync(string url, CancellationToken cancellationToken)
     {
-        var response = await _client.GetStringAsync(url);
-        return JsonDocument.Parse(response);
+        var response = await ProviderHttp.GetStringAsync(_client, "https://lrclib.net/api/" + url.TrimStart('/'), cancellationToken);
+        return string.IsNullOrWhiteSpace(response) ? null : JsonDocument.Parse(response);
     }
 }

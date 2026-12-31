@@ -9,6 +9,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace LyricsProviders.YouTubeCaptions;
@@ -33,7 +34,10 @@ internal static class YouTubeCaptionsAPI
 
     private static string _visitorData;
 
-    public static async Task<string> SearchVideoIdAsync(TrackInfo trackInfo)
+    public static Task<string> SearchVideoIdAsync(TrackInfo trackInfo) =>
+        SearchVideoIdAsync(trackInfo, CancellationToken.None);
+
+    public static async Task<string> SearchVideoIdAsync(TrackInfo trackInfo, CancellationToken cancellationToken)
     {
         var query = $"{trackInfo?.Artist} {trackInfo?.Title}".Trim();
         if (string.IsNullOrWhiteSpace(query))
@@ -57,12 +61,12 @@ internal static class YouTubeCaptionsAPI
         request.Headers.TryAddWithoutValidation("X-Youtube-Client-Name", "3");
         request.Headers.TryAddWithoutValidation("X-Youtube-Client-Version", "20.10.38");
 
-        using var response = await ClientHttp.SendAsync(request);
+        using var response = await ClientHttp.SendAsync(request, cancellationToken);
         Logger.Debug($"YouTube search HTTP {(int)response.StatusCode}");
         if (!response.IsSuccessStatusCode)
             return null;
 
-        var json = await response.Content.ReadAsStringAsync();
+        var json = await response.Content.ReadAsStringAsync(cancellationToken);
         var videoId = PickBestVideoId(json, trackInfo);
         Logger.Debug(string.IsNullOrWhiteSpace(videoId)
             ? "YouTube search found no matching video id"
@@ -70,14 +74,18 @@ internal static class YouTubeCaptionsAPI
         return videoId;
     }
 
-    public static async Task<string> GetCaptionsLrcAsync(string videoId, string preferredLanguage)
+    public static Task<string> GetCaptionsLrcAsync(string videoId, string preferredLanguage) =>
+        GetCaptionsLrcAsync(videoId, preferredLanguage, CancellationToken.None);
+
+    public static async Task<string> GetCaptionsLrcAsync(string videoId, string preferredLanguage, CancellationToken cancellationToken)
     {
         Logger.Debug($"YouTube captions start for {videoId}, language {preferredLanguage}");
-        var visitor = await GetVisitorDataAsync();
+        var visitor = await GetVisitorDataAsync(cancellationToken);
 
         foreach (var client in Clients)
         {
-            var playerJson = await GetPlayerJsonAsync(videoId, client, visitor);
+            cancellationToken.ThrowIfCancellationRequested();
+            var playerJson = await GetPlayerJsonAsync(videoId, client, visitor, cancellationToken);
             if (string.IsNullOrWhiteSpace(playerJson))
             {
                 Logger.Debug($"YouTube player {client.ClientName} {client.ClientVersion} returned no body");
@@ -97,7 +105,7 @@ internal static class YouTubeCaptionsAPI
             if (trackUrl.Contains("exp=xpe", StringComparison.OrdinalIgnoreCase))
                 Logger.Debug($"YouTube caption URL from {client.ClientName} requires a PO token");
 
-            var captions = await GetStringAsync(ForceJson3(trackUrl), client.UserAgent);
+            var captions = await GetStringAsync(ForceJson3(trackUrl), client.UserAgent, cancellationToken);
             Logger.Debug($"YouTube timedtext from {client.ClientName} length {captions?.Length ?? 0}");
             var lrc = LyricTextConverter.CaptionJsonToLrc(captions);
             if (!string.IsNullOrWhiteSpace(lrc))
@@ -109,7 +117,7 @@ internal static class YouTubeCaptionsAPI
             Logger.Debug($"YouTube timedtext from {client.ClientName} did not parse into lyrics");
         }
 
-        var panel = await GetTranscriptPanelAsync(videoId);
+        var panel = await GetTranscriptPanelAsync(videoId, cancellationToken);
         var panelLrc = TranscriptPanelToLrc(panel);
         if (!string.IsNullOrWhiteSpace(panelLrc))
         {
@@ -205,7 +213,7 @@ internal static class YouTubeCaptionsAPI
         return Convert.ToBase64String(outer.ToArray());
     }
 
-    private static async Task<string> GetVisitorDataAsync()
+    private static async Task<string> GetVisitorDataAsync(CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(_visitorData))
             return _visitorData;
@@ -215,8 +223,8 @@ internal static class YouTubeCaptionsAPI
             using var request = new HttpRequestMessage(HttpMethod.Get, "https://www.youtube.com/sw.js_data");
             request.Headers.TryAddWithoutValidation("Accept", "application/json");
             request.Headers.TryAddWithoutValidation("User-Agent", "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip");
-            using var response = await ClientHttp.SendAsync(request);
-            var raw = await response.Content.ReadAsStringAsync();
+            using var response = await ClientHttp.SendAsync(request, cancellationToken);
+            var raw = await response.Content.ReadAsStringAsync(cancellationToken);
             if (raw.StartsWith(")]}'", StringComparison.Ordinal))
                 raw = raw[4..];
 
@@ -238,7 +246,8 @@ internal static class YouTubeCaptionsAPI
     private static async Task<string> GetPlayerJsonAsync(
         string videoId,
         (string ClientName, string ClientVersion, string ClientNumber, string UserAgent) client,
-        string visitorData)
+        string visitorData,
+        CancellationToken cancellationToken)
     {
         var body = JsonSerializer.Serialize(new
         {
@@ -266,15 +275,15 @@ internal static class YouTubeCaptionsAPI
         request.Headers.TryAddWithoutValidation("X-Youtube-Client-Name", client.ClientNumber);
         request.Headers.TryAddWithoutValidation("X-Youtube-Client-Version", client.ClientVersion);
 
-        using var response = await ClientHttp.SendAsync(request);
+        using var response = await ClientHttp.SendAsync(request, cancellationToken);
         Logger.Debug($"YouTube player {client.ClientName} HTTP {(int)response.StatusCode}");
         if (!response.IsSuccessStatusCode)
             return null;
 
-        return await response.Content.ReadAsStringAsync();
+        return await response.Content.ReadAsStringAsync(cancellationToken);
     }
 
-    private static async Task<string> GetTranscriptPanelAsync(string videoId)
+    private static async Task<string> GetTranscriptPanelAsync(string videoId, CancellationToken cancellationToken)
     {
         var body = JsonSerializer.Serialize(new
         {
@@ -291,24 +300,24 @@ internal static class YouTubeCaptionsAPI
         request.Headers.TryAddWithoutValidation("X-Youtube-Client-Name", "1");
         request.Headers.TryAddWithoutValidation("X-Youtube-Client-Version", "2.20251201.00.00");
 
-        using var response = await ClientHttp.SendAsync(request);
-        var json = await response.Content.ReadAsStringAsync();
+        using var response = await ClientHttp.SendAsync(request, cancellationToken);
+        var json = await response.Content.ReadAsStringAsync(cancellationToken);
         Logger.Debug($"YouTube transcript panel HTTP {(int)response.StatusCode} length {json?.Length ?? 0}");
         return response.IsSuccessStatusCode ? json : null;
     }
 
-    private static async Task<string> GetStringAsync(string url, string userAgent)
+    private static async Task<string> GetStringAsync(string url, string userAgent, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
-        using var response = await ClientHttp.SendAsync(request);
+        using var response = await ClientHttp.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             Logger.Debug($"YouTube timedtext HTTP {(int)response.StatusCode}");
             return null;
         }
 
-        return await response.Content.ReadAsStringAsync();
+        return await response.Content.ReadAsStringAsync(cancellationToken);
     }
 
     private static string ForceJson3(string baseUrl)
@@ -446,24 +455,32 @@ internal static class YouTubeCaptionsAPI
         if (string.IsNullOrEmpty(title) || string.IsNullOrEmpty(video))
             return 0;
 
-        var score = 0;
-        if (video.Contains(title) || title.Contains(video))
-            score += 3;
-        if (!string.IsNullOrEmpty(artist) && (video.Contains(artist) || channel.Contains(artist)))
-            score += 2;
-        if (video.Contains("lyric"))
-            score += 1;
+        var titleMatch = video.Contains(title) || title.Contains(video);
+        if (!titleMatch)
+            return 0;
 
+        var artistMatch = !string.IsNullOrEmpty(artist) && (video.Contains(artist) || channel.Contains(artist));
+        var durationMatch = false;
+        var durationFar = false;
         if (trackInfo.Duration is { } duration && hit.Length is { } length)
         {
             var delta = Math.Abs((duration - length).TotalSeconds);
-            if (delta <= 3)
-                score += 4;
-            else if (delta <= 8)
-                score += 2;
-            else if (delta > 25)
-                score -= 2;
+            durationMatch = delta <= 8;
+            durationFar = delta > 25;
         }
+
+        if (!artistMatch && !durationMatch)
+            return 0;
+        if (durationFar && !artistMatch)
+            return 0;
+
+        var score = 3;
+        if (artistMatch)
+            score += 2;
+        if (video.Contains("lyric"))
+            score += 1;
+        if (durationMatch)
+            score += 4;
 
         return score;
     }

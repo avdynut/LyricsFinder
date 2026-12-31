@@ -3,6 +3,7 @@ using LyricsFinder.Core.LyricTypes;
 using NLog;
 using System;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace LyricsProviders.LrcLib;
@@ -14,16 +15,20 @@ public class LrcLibTrackInfoProvider : ITrackInfoProvider
     public const string Name = "LrcLib";
     public string DisplayName => Name;
 
-    public async Task<Track> FindTrackAsync(TrackInfo trackInfo)
+    public Task<Track> FindTrackAsync(TrackInfo trackInfo) =>
+        FindTrackAsync(trackInfo, CancellationToken.None);
+
+    public async Task<Track> FindTrackAsync(TrackInfo trackInfo, CancellationToken cancellationToken)
     {
         var track = new Track(trackInfo);
 
         try
         {
-            if (await TryGetBySignatureAsync(track, trackInfo))
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await TryGetBySignatureAsync(track, trackInfo, cancellationToken))
                 return track;
 
-            using var searchDoc = await LrcLibAPI.SearchLyricsByFields(trackInfo.Title, trackInfo.Artist);
+            using var searchDoc = await LrcLibAPI.SearchLyricsByFields(trackInfo.Title, trackInfo.Artist, null, cancellationToken);
             var lyrics = PickBestLyrics(searchDoc.RootElement, trackInfo, out var matchedTitle, out var matchedArtist);
             if (lyrics != null)
             {
@@ -33,7 +38,7 @@ public class LrcLibTrackInfoProvider : ITrackInfoProvider
             }
 
             var combinedQuery = $"{trackInfo.Artist} {trackInfo.Title}";
-            using var generalDoc = await LrcLibAPI.SearchLyrics(combinedQuery);
+            using var generalDoc = await LrcLibAPI.SearchLyrics(combinedQuery, cancellationToken);
             lyrics = PickBestLyrics(generalDoc.RootElement, trackInfo, out matchedTitle, out matchedArtist);
             if (lyrics != null)
             {
@@ -46,20 +51,20 @@ public class LrcLibTrackInfoProvider : ITrackInfoProvider
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "Error fetching lyrics from LrcLib");
+            ProviderLog.WriteFailure(_logger, DisplayName, ex);
             track.Lyrics = NoneLyric.FromException(ex);
         }
 
         return track;
     }
 
-    private async Task<bool> TryGetBySignatureAsync(Track track, TrackInfo trackInfo)
+    private async Task<bool> TryGetBySignatureAsync(Track track, TrackInfo trackInfo, CancellationToken cancellationToken)
     {
         if (!TrackDuration.IsSongLength(trackInfo.Duration))
             return false;
 
         var seconds = (int)Math.Round(trackInfo.Duration.Value.TotalSeconds, MidpointRounding.AwayFromZero);
-        using var direct = await LrcLibAPI.GetLyricsBySignature(trackInfo.Title, trackInfo.Artist, trackInfo.Album, seconds);
+        using var direct = await LrcLibAPI.GetLyricsBySignature(trackInfo.Title, trackInfo.Artist, trackInfo.Album, seconds, cancellationToken);
         if (direct == null)
             return false;
 
