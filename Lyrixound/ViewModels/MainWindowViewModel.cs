@@ -196,7 +196,8 @@ namespace Lyrixound.ViewModels
         public string PreviousLyricsSourceToolTip => "Previous lyrics source";
         public string NextLyricsSourceToolTip => "Next lyrics source";
         public bool ShowLrcRedCredit =>
-            string.Equals(ProviderName, "lrc.red", StringComparison.OrdinalIgnoreCase)
+            IsOverlayActive
+            && string.Equals(ProviderName, "lrc.red", StringComparison.OrdinalIgnoreCase)
             && Track.Lyrics?.Source != null;
         public Uri LrcRedCreditUri => Track.Lyrics?.Source;
         public string InstrumentalStatusText => "[INSTRUMENTAL]";
