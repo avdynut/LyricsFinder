@@ -25,6 +25,7 @@ namespace LyricsFinder.Core
         {
             return Contains(playerId, "chrome")
                    || Contains(playerId, "msedge")
+                   || Contains(playerId, "edge")
                    || Contains(playerId, "firefox")
                    || Contains(playerId, "opera")
                    || Contains(playerId, "brave")
@@ -40,7 +41,12 @@ namespace LyricsFinder.Core
             if (!string.IsNullOrWhiteSpace(trackInfo.YouTubeVideoId))
                 return true;
 
-            return IsYouTubePlayer(trackInfo.PlayerId) || IsBrowserPlayer(trackInfo.PlayerId);
+            if (IsYouTubePlayer(trackInfo.PlayerId) || IsBrowserPlayer(trackInfo.PlayerId))
+                return true;
+
+            return Contains(trackInfo.Album, "youtube")
+                   || !string.IsNullOrWhiteSpace(TryExtractVideoId(trackInfo.Title))
+                   || !string.IsNullOrWhiteSpace(TryExtractVideoId(trackInfo.Album));
         }
 
         public static string TryExtractVideoId(string value)

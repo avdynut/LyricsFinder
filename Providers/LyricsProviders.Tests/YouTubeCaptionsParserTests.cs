@@ -1,6 +1,7 @@
 using LyricsFinder.Core;
 using LyricsProviders.YouTubeCaptions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
 
 namespace LyricsProviders.Tests;
 
@@ -33,13 +34,106 @@ public class YouTubeCaptionsParserTests
         const string search = """
             {
               "contents": [
-                { "videoId": "kJQP7kiw5Fk", "title": { "runs": [ { "text": "Luis Fonsi - Despacito ft. Daddy Yankee" } ] } },
+                {
+                  "videoId": "kJQP7kiw5Fk",
+                  "title": { "runs": [ { "text": "Luis Fonsi - Despacito ft. Daddy Yankee" } ] },
+                  "ownerText": { "runs": [ { "text": "Luis Fonsi" } ] },
+                  "lengthText": { "simpleText": "4:42" }
+                },
+                {
+                  "videoId": "aaaaaaaaaaa",
+                  "title": { "simpleText": "Unrelated clip" },
+                  "lengthText": { "simpleText": "12:00" }
+                }
+              ]
+            }
+            """;
+
+        var id = YouTubeCaptionsAPI.PickBestVideoId(search, new TrackInfo
+        {
+            Artist = "Luis Fonsi",
+            Title = "Despacito",
+            Duration = TimeSpan.FromSeconds(282)
+        });
+        Assert.AreEqual("kJQP7kiw5Fk", id);
+    }
+
+    [TestMethod]
+    public void PrefersSearchHitWhoseDurationMatches()
+    {
+        const string search = """
+            {
+              "contents": [
+                {
+                  "videoId": "bbbbbbbbbbb",
+                  "title": { "simpleText": "Despacito live compilation" },
+                  "ownerText": { "runs": [ { "text": "Random Channel" } ] },
+                  "lengthText": { "simpleText": "18:10" }
+                },
+                {
+                  "videoId": "kJQP7kiw5Fk",
+                  "title": { "simpleText": "Luis Fonsi - Despacito ft. Daddy Yankee" },
+                  "ownerText": { "runs": [ { "text": "LuisFonsiVEVO" } ] },
+                  "lengthText": { "simpleText": "4:42" }
+                }
+              ]
+            }
+            """;
+
+        var id = YouTubeCaptionsAPI.PickBestVideoId(search, new TrackInfo
+        {
+            Artist = "Luis Fonsi",
+            Title = "Despacito",
+            Duration = TimeSpan.FromMinutes(4) + TimeSpan.FromSeconds(42)
+        });
+        Assert.AreEqual("kJQP7kiw5Fk", id);
+    }
+
+    [TestMethod]
+    public void RejectsUnrelatedSearchHits()
+    {
+        const string search = """
+            {
+              "contents": [
                 { "videoId": "aaaaaaaaaaa", "title": { "simpleText": "Unrelated clip" } }
               ]
             }
             """;
 
         var id = YouTubeCaptionsAPI.PickBestVideoId(search, new TrackInfo { Artist = "Luis Fonsi", Title = "Despacito" });
-        Assert.AreEqual("kJQP7kiw5Fk", id);
+        Assert.IsNull(id);
+    }
+
+    [TestMethod]
+    public void ParsesRecordedTranscriptPanelSegments()
+    {
+        const string panel = """
+            {
+              "content": {
+                "engagementPanelSectionListRenderer": {
+                  "content": {
+                    "sectionListRenderer": {
+                      "contents": [
+                        { "transcriptSegmentViewModel": { "simpleText": "♪ ♪", "timestamp": "0:00" } },
+                        { "transcriptSegmentViewModel": { "simpleText": "Despacito", "timestamp": "0:27" } },
+                        { "transcriptSegmentViewModel": { "simpleText": "Quiero respirar tu cuello despacito", "timestamp": "0:31" } }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        var lrc = YouTubeCaptionsAPI.TranscriptPanelToLrc(panel);
+        StringAssert.Contains(lrc, "[00:27.00]Despacito");
+        StringAssert.Contains(lrc, "[00:31.00]Quiero respirar tu cuello despacito");
+        Assert.IsFalse(lrc.Contains("♪ ♪"));
+    }
+
+    [TestMethod]
+    public void BuildsTranscriptPanelParamsForVideoId()
+    {
+        Assert.AreEqual("qgkPCgtrSlFQN2tpdzVGaxgB", YouTubeCaptionsAPI.BuildTranscriptPanelParams("kJQP7kiw5Fk"));
     }
 }

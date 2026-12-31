@@ -12,6 +12,7 @@ public class YouTubePlaybackTests
         Assert.IsTrue(YouTubePlayback.IsYouTubePlayer("YouTube"));
         Assert.IsTrue(YouTubePlayback.IsBrowserPlayer("Chrome"));
         Assert.IsTrue(YouTubePlayback.IsPossibleYouTubeSource(new TrackInfo { PlayerId = "MSEdge" }));
+        Assert.IsTrue(YouTubePlayback.IsPossibleYouTubeSource(new TrackInfo { PlayerId = "Chrome" }));
         Assert.IsFalse(YouTubePlayback.IsPossibleYouTubeSource(new TrackInfo { PlayerId = "Spotify" }));
     }
 
