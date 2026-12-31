@@ -4,6 +4,7 @@ using System;
 using System.ComponentModel;
 using System.Linq;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 
 namespace Lyrixound.Views;
@@ -78,6 +79,12 @@ public partial class PaywallWindow : Window
         {
             // Keep the paywall usable if opening fails.
         }
+    }
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        BorderlessWindowDrag.TryDrag(this, e);
     }
 
     private void OnClosing(object sender, CancelEventArgs e)

@@ -38,6 +38,12 @@ namespace Lyrixound.Views
             SupportAuthorCommand = new DelegateCommand(OnSupportAuthor);
         }
 
+        protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+        {
+            base.OnMouseLeftButtonDown(e);
+            BorderlessWindowDrag.TryDrag(this, e);
+        }
+
         private void OnMaybeLater()
         {
             DialogResult = false;
