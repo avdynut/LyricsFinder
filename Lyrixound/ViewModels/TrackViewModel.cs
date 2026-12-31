@@ -59,12 +59,14 @@ namespace Lyrixound.ViewModels
                     dispatcher.Invoke(() =>
                     {
                         RaisePropertyChanged();
+                        RaisePropertyChanged(nameof(IsInstrumental));
                         UpdateLyricLines();
                     });
                     return;
                 }
 
                 RaisePropertyChanged();
+                RaisePropertyChanged(nameof(IsInstrumental));
                 dispatcher?.BeginInvoke(() => UpdateLyricLines());
             }
         }
@@ -86,6 +88,8 @@ namespace Lyrixound.ViewModels
             get => _useLineList;
             private set => SetProperty(ref _useLineList, value);
         }
+
+        public bool IsInstrumental => Lyrics is InstrumentalLyric;
 
         public TimeSpan CurrentPosition
         {

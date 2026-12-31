@@ -186,7 +186,25 @@ namespace Lyrixound.ViewModels
             }
         }
 
-        public bool ShowEmptyState => !string.IsNullOrEmpty(EmptyStateText);
+        public bool ShowEmptyState =>
+            LyricsOverlayVisibility.ShowStatusHint(!string.IsNullOrEmpty(EmptyStateText), IsOverlayActive);
+
+        private bool _isOverlayActive;
+        public bool IsOverlayActive
+        {
+            get => _isOverlayActive;
+            set
+            {
+                if (SetProperty(ref _isOverlayActive, value))
+                    RaiseOverlayVisibility();
+            }
+        }
+
+        public bool ShowUnsyncedLyrics =>
+            !Track.UseLineList && LyricsOverlayVisibility.ShowLyricsBody(Track.IsInstrumental, IsOverlayActive);
+
+        public bool ShowSyncedLyrics =>
+            Track.UseLineList && LyricsOverlayVisibility.ShowLyricsBody(Track.IsInstrumental, IsOverlayActive);
         public string PreviousLyricsSourceToolTip => "Previous lyrics source";
         public string NextLyricsSourceToolTip => "Next lyrics source";
         public string ChooseLyricsSourceToolTip => "Choose lyrics source. Ctrl+Left / Ctrl+Right switches source";
@@ -828,7 +846,14 @@ namespace Lyrixound.ViewModels
         private void RaiseEmptyState()
         {
             RaisePropertyChanged(nameof(EmptyStateText));
+            RaiseOverlayVisibility();
+        }
+
+        public void RaiseOverlayVisibility()
+        {
             RaisePropertyChanged(nameof(ShowEmptyState));
+            RaisePropertyChanged(nameof(ShowUnsyncedLyrics));
+            RaisePropertyChanged(nameof(ShowSyncedLyrics));
         }
 
         private void RememberPlayingTrack()

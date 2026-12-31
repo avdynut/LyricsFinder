@@ -1,5 +1,6 @@
 ﻿using LyricsFinder.Core;
 using Lyrixound.Configuration;
+using Lyrixound.Core.Lyrics;
 using Lyrixound.Services;
 using MaterialDesignThemes.Wpf;
 using NLog;
@@ -725,10 +726,12 @@ namespace Lyrixound.Views
             }
 
             var allowChrome = IsActive;
+            var viewModel = DataContext as ViewModels.MainWindowViewModel;
+            if (viewModel != null)
+                viewModel.IsOverlayActive = allowChrome;
             SetChromeElementVisible(TitleBarButtons, allowChrome && _titleBarHovered, animate);
             var overLyricsChrome = LyricsPanel.IsMouseOver || TrackHeader.IsMouseOver;
             SetChromeElementVisible(LyricsChrome, allowChrome && overLyricsChrome, animate);
-            var viewModel = DataContext as ViewModels.MainWindowViewModel;
             var hasSyncedLyrics = viewModel != null && viewModel.Track.HasSyncedLyrics;
             viewModel?.LyricsSettings.SetPointerOverLyrics(LyricsPanel.IsMouseOver);
             SetChromeElementVisible(TimeOffsetBar, allowChrome && LyricsPanel.IsMouseOver && hasSyncedLyrics, animate);
@@ -740,7 +743,9 @@ namespace Lyrixound.Views
             if (ContentRoot.Background == null)
                 return;
 
-            var hasLyrics = viewModel?.Track.Lyrics?.Text?.Length > 0;
+            var hasLyrics = viewModel != null
+                && viewModel.Track.Lyrics?.Text?.Length > 0
+                && LyricsOverlayVisibility.ShowLyricsBody(viewModel.Track.IsInstrumental, IsActive);
             var hideEmptyBackground = !engaged && hasLyrics != true;
             ContentRoot.Background.Opacity = hideEmptyBackground
                 ? 0
@@ -787,14 +792,19 @@ namespace Lyrixound.Views
         {
             if (e.PropertyName == nameof(ViewModels.TrackViewModel.Lyrics))
             {
+                if (DataContext is ViewModels.MainWindowViewModel lyricsViewModel)
+                    lyricsViewModel.RaiseOverlayVisibility();
                 UpdateSearchPanelForContent();
                 UpdateChrome();
                 NotifyLyricsVisibleIfNeeded();
             }
 
             if (e.PropertyName is nameof(ViewModels.TrackViewModel.HasSyncedLyrics)
-                or nameof(ViewModels.TrackViewModel.UseLineList))
+                or nameof(ViewModels.TrackViewModel.UseLineList)
+                or nameof(ViewModels.TrackViewModel.IsInstrumental))
             {
+                if (DataContext is ViewModels.MainWindowViewModel viewModel)
+                    viewModel.RaiseOverlayVisibility();
                 UpdateChrome();
             }
         }
@@ -1079,6 +1089,8 @@ namespace Lyrixound.Views
                 return;
 
             var viewModel = DataContext as ViewModels.MainWindowViewModel;
+            if (viewModel != null)
+                viewModel.IsOverlayActive = IsActive;
             FirstLaunchHint.Visibility = viewModel?.ShowEmptyState == true ? Visibility.Visible : Visibility.Collapsed;
         }
 

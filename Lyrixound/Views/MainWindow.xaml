@@ -522,7 +522,7 @@
                              SelectionMode="Single"
                              SizeChanged="OnSyncedLyricsListSizeChanged"
                              VirtualizingPanel.ScrollUnit="Pixel"
-                             Visibility="{Binding Track.UseLineList, Converter={StaticResource BooleanToVisibilityConverter}}">
+                             Visibility="{Binding ShowSyncedLyrics, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <ListBox.Resources>
                             <Style BasedOn="{StaticResource LyricsScrollBar}" TargetType="ScrollBar"/>
                         </ListBox.Resources>
@@ -656,7 +656,7 @@
                              Text="{Binding Track.Lyrics.Text}"
                              TextAlignment="{Binding LyricsSettings.TextAlignment}"
                              TextWrapping="Wrap"
-                             Visibility="{Binding Track.UseLineList, Converter={StaticResource InverseBooleanToVisibilityConverter}}"
+                             Visibility="{Binding ShowUnsyncedLyrics, Converter={StaticResource BooleanToVisibilityConverter}}"
                              VerticalScrollBarVisibility="Auto">
                         <TextBox.Resources>
                             <Style BasedOn="{StaticResource LyricsScrollBar}" TargetType="ScrollBar"/>
