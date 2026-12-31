@@ -40,8 +40,8 @@ public class KuGouTrackInfoProvider : ITrackInfoProvider
                 track.Artist = singer;
 
             track.Lyrics = LyricTextConverter.HasLineTimestamps(lrc)
-                ? new SyncedLyric(lrc, SyncedLyricType.Lrc) { Source = new Uri("https://www.kugou.com/") }
-                : new UnsyncedLyric(lrc) { Source = new Uri("https://www.kugou.com/") };
+                ? new SyncedLyric(lrc, SyncedLyricType.Lrc)
+                : new UnsyncedLyric(lrc);
         }
         catch (Exception ex)
         {

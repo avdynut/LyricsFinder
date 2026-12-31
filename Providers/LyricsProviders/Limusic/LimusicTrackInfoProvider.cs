@@ -38,16 +38,19 @@ public class LimusicTrackInfoProvider : ITrackInfoProvider
 
             var json = await LimusicAPI.GetLyricsJsonAsync(videoId);
             var lrc = TryConvertToLrc(json, videoId);
+            if (string.Equals(lrc, InstrumentalLyric.Marker, StringComparison.Ordinal))
+            {
+                track.Lyrics = new InstrumentalLyric();
+                return track;
+            }
+
             if (string.IsNullOrWhiteSpace(lrc))
             {
                 track.Lyrics = new NoneLyric("No lyrics found");
                 return track;
             }
 
-            track.Lyrics = new SyncedLyric(lrc, SyncedLyricType.Lrc)
-            {
-                Source = new Uri("https://limusic.app/lyrics/")
-            };
+            track.Lyrics = new SyncedLyric(lrc, SyncedLyricType.Lrc);
         }
         catch (Exception ex)
         {
@@ -72,7 +75,7 @@ public class LimusicTrackInfoProvider : ITrackInfoProvider
         }
 
         if (root.TryGetProperty("instrumental", out var instrumental) && instrumental.ValueKind == JsonValueKind.True)
-            return null;
+            return InstrumentalLyric.Marker;
 
         if (!root.TryGetProperty("lines", out var lines) || lines.ValueKind != JsonValueKind.Array)
             return null;

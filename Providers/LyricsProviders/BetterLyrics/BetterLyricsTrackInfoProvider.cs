@@ -26,10 +26,7 @@ public class BetterLyricsTrackInfoProvider : ITrackInfoProvider
                 return track;
             }
 
-            track.Lyrics = new SyncedLyric(lrc, SyncedLyricType.Lrc)
-            {
-                Source = new Uri("https://betterlyrics.org/")
-            };
+            track.Lyrics = new SyncedLyric(lrc, SyncedLyricType.Lrc);
         }
         catch (Exception ex)
         {
