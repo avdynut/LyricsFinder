@@ -49,6 +49,17 @@ public class TrackMatchTests
     }
 
     [TestMethod]
+    public void PrefixArtistDoesNotMatchADifferentName()
+    {
+        var score = TrackMatch.Score(
+            "Bohemian Rhapsody",
+            "Queen Esther",
+            new TrackInfo { Artist = "Queen", Title = "Bohemian Rhapsody" });
+        Assert.IsFalse(TrackMatch.IsAcceptable(score));
+        Assert.IsFalse(TrackMatch.ArtistsCompatible("Queen Esther", "Queen"));
+    }
+
+    [TestMethod]
     public void YouTubeAdDoesNotMatchUnrelatedGeniusHit()
     {
         var score = TrackMatch.Score(

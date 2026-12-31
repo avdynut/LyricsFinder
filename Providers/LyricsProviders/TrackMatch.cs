@@ -37,6 +37,9 @@ internal static partial class TrackMatch
         if (string.IsNullOrWhiteSpace(query.Artist))
             return titleScore;
 
+        if (!ArtistsCompatible(resultArtist, query.Artist))
+            return 0;
+
         var artistScore = ScorePart(resultArtist, query.Artist);
         if (artistScore == 0)
             return 0;
