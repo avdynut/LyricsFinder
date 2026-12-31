@@ -105,6 +105,21 @@ public class YouTubeCaptionsParserTests
     }
 
     [TestMethod]
+    public void RejectsTitleOnlyHitWithoutArtistOrDuration()
+    {
+        const string search = """
+            {
+              "contents": [
+                { "videoId": "bbbbbbbbbbb", "title": { "simpleText": "Despacito lyrics" }, "ownerText": { "runs": [ { "text": "Random Channel" } ] } }
+              ]
+            }
+            """;
+
+        var id = YouTubeCaptionsAPI.PickBestVideoId(search, new TrackInfo { Artist = "Luis Fonsi", Title = "Despacito" });
+        Assert.IsNull(id);
+    }
+
+    [TestMethod]
     public void ParsesRecordedTranscriptPanelSegments()
     {
         const string panel = """
