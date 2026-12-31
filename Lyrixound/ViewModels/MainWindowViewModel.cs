@@ -112,7 +112,11 @@ namespace Lyrixound.ViewModels
         public bool RecognizeInProgress
         {
             get => _recognizeInProgress;
-            set => SetProperty(ref _recognizeInProgress, value);
+            set
+            {
+                if (SetProperty(ref _recognizeInProgress, value))
+                    RaiseEmptyState();
+            }
         }
 
         private string _playerImage;
@@ -146,7 +150,42 @@ namespace Lyrixound.ViewModels
             private set => SetProperty(ref _lyricsSourcesSearching, value);
         }
 
-        public string LyricsSourceLabel => _lyricsSources.FormatLabel(UiText.Synced, UiText.Plain);
+        public string LyricsSourceToolTip
+        {
+            get
+            {
+                var tip = _lyricsSources.FormatTooltip(UiText.Synced, UiText.Plain, UiText.Instrumental);
+                return string.IsNullOrEmpty(tip) ? UiText.SwitchHint : tip + ". " + UiText.SwitchHint;
+            }
+        }
+
+        public bool HasLyricsSource => _lyricsSources.Current != null;
+
+        private bool _hasPlayingTrack;
+        public bool HasPlayingTrack
+        {
+            get => _hasPlayingTrack;
+            private set
+            {
+                if (SetProperty(ref _hasPlayingTrack, value))
+                    RaiseEmptyState();
+            }
+        }
+
+        public string EmptyStateText
+        {
+            get
+            {
+                return LyricsEmptyStateResolver.Resolve(HasPlayingTrack, SearchInProgress || RecognizeInProgress, Track.Lyrics?.Text?.Length > 0) switch
+                {
+                    LyricsEmptyState.PlaySong => UiText.PlaySongHint,
+                    LyricsEmptyState.NotFound => UiText.LyricsNotFound,
+                    _ => string.Empty
+                };
+            }
+        }
+
+        public bool ShowEmptyState => !string.IsNullOrEmpty(EmptyStateText);
         public string PreviousLyricsSourceToolTip => UiText.PreviousLyricsSource;
         public string NextLyricsSourceToolTip => UiText.NextLyricsSource;
         public string ChooseLyricsSourceToolTip => UiText.ChooseLyricsSource + ". " + UiText.SwitchHint;
@@ -224,6 +263,7 @@ namespace Lyrixound.ViewModels
                 PlayerName = _musicWatcher.PlayerId;
                 ApplyCleanedTrackInfo(track.Artist, track.Title);
                 RememberPlayingTrack();
+                HasPlayingTrack = true;
                 SetShowPlayingThumbnail(true);
                 LoadThumbnail(track.Thumbnail);
                 await FindLyricsAsync(track.ToTrackInfo());
@@ -249,6 +289,7 @@ namespace Lyrixound.ViewModels
                     return;
                 }
 
+                HasPlayingTrack = true;
                 var duration = DurationForLyricsSearch(trackInfo);
                 ApplyCleanedTrackInfo(trackInfo.Artist, trackInfo.Title);
                 trackInfo = new TrackInfo
@@ -429,9 +470,11 @@ namespace Lyrixound.ViewModels
             if (current == null)
                 return;
 
-            ILyric lyrics = current.IsSynced
-                ? new SyncedLyric(current.Text, SyncedLyricType.Lrc) { Source = current.Source }
-                : new UnsyncedLyric(current.Text) { Source = current.Source };
+            ILyric lyrics = current.IsInstrumental
+                ? new InstrumentalLyric { Source = current.Source }
+                : current.IsSynced
+                    ? new SyncedLyric(current.Text, SyncedLyricType.Lrc) { Source = current.Source }
+                    : new UnsyncedLyric(current.Text) { Source = current.Source };
 
             Track.ApplyLyrics(lyrics, current.MusixmatchCommonTrackId, current.MusixmatchTrackId);
             var identity = new Track
@@ -445,7 +488,7 @@ namespace Lyrixound.ViewModels
             ProviderName = current.Provider;
             _logger.Debug($"Showing lyrics from {current.Provider}");
 
-            if (!saveToDisk)
+            if (!saveToDisk || current.IsInstrumental)
                 return;
 
             var foundTrack = new Track
@@ -508,8 +551,11 @@ namespace Lyrixound.ViewModels
                     i == _lyricsSources.Index));
             }
 
-            RaisePropertyChanged(nameof(LyricsSourceLabel));
+            RaisePropertyChanged(nameof(LyricsSourceToolTip));
+            RaisePropertyChanged(nameof(HasLyricsSource));
             RaisePropertyChanged(nameof(HasMultipleLyricsSources));
+            RaiseEmptyState();
+            (OpenLyricsCommand as DelegateCommand)?.RaiseCanExecuteChanged();
             RaisePropertyChanged(nameof(PreviousLyricsSourceToolTip));
             RaisePropertyChanged(nameof(NextLyricsSourceToolTip));
             RaisePropertyChanged(nameof(ChooseLyricsSourceToolTip));
@@ -523,6 +569,7 @@ namespace Lyrixound.ViewModels
                 return null;
 
             var synced = track.Lyrics is SyncedLyric;
+            var instrumental = track.Lyrics is InstrumentalLyric;
             var lineCount = synced
                 ? LrcParser.Parse(track.Lyrics.Text).Count
                 : LyricText.SplitLines(track.Lyrics.Text).Count(line => !string.IsNullOrWhiteSpace(line));
@@ -532,7 +579,8 @@ namespace Lyrixound.ViewModels
                 Provider = provider,
                 Text = track.Lyrics.Text,
                 IsSynced = synced,
-                LineCount = lineCount,
+                IsInstrumental = instrumental,
+                LineCount = instrumental ? 0 : lineCount,
                 Source = track.Lyrics.Source,
                 MusixmatchCommonTrackId = track.MusixmatchCommonTrackId,
                 MusixmatchTrackId = track.MusixmatchTrackId,
@@ -614,13 +662,19 @@ namespace Lyrixound.ViewModels
         private void HoldSearch()
         {
             if (Interlocked.Increment(ref _searchBusy) == 1)
+            {
                 SearchInProgress = true;
+                RaiseEmptyState();
+            }
         }
 
         private void ReleaseSearch()
         {
             if (Interlocked.Decrement(ref _searchBusy) == 0)
+            {
                 SearchInProgress = false;
+                RaiseEmptyState();
+            }
         }
 
         private void HoldRecognize()
@@ -659,12 +713,14 @@ namespace Lyrixound.ViewModels
                     SetLyricsIdentity(null);
                     LyricsSettings.SetCurrentSong(null, null, false);
                     ProviderName = null;
+                    HasPlayingTrack = false;
                     RefreshLyricsSourceUi();
                     return;
                 }
 
                 ApplyCleanedTrackInfo(track.Artist, track.Title);
                 RememberPlayingTrack();
+                HasPlayingTrack = true;
                 SetShowPlayingThumbnail(true);
                 Track.ApplyLyrics(track.Lyrics, null, null);
                 SetLyricsIdentity(null);
@@ -766,6 +822,12 @@ namespace Lyrixound.ViewModels
             };
             await FindLyricsAsync(trackInfo, forceRefresh: true);
             SetShowPlayingThumbnail(IsPlayingTrack(trackInfo) || !(Track.Lyrics?.Text?.Length > 0));
+        }
+
+        private void RaiseEmptyState()
+        {
+            RaisePropertyChanged(nameof(EmptyStateText));
+            RaisePropertyChanged(nameof(ShowEmptyState));
         }
 
         private void RememberPlayingTrack()

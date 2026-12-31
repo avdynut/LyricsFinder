@@ -60,7 +60,40 @@ public class LyricsSourceNavigatorTests
         Assert.IsFalse(navigator.Add(Synced("LrcLib", "[00:02.00]other")));
         Assert.IsFalse(navigator.Add(Plain("KuGou", "  ")));
         Assert.AreEqual(1, navigator.Count);
-        Assert.AreEqual("LrcLib · 1/1 · synced", navigator.FormatLabel("synced", "plain"));
+        Assert.AreEqual("LrcLib (1/1) · synced", navigator.FormatTooltip("synced", "plain", "instrumental"));
+    }
+
+    [TestMethod]
+    public void InstrumentalLosesToLaterSyncedLyricsUnlessUserPicked()
+    {
+        var navigator = new LyricsSourceNavigator();
+        navigator.Add(new LyricsSourceResult
+        {
+            Provider = "LrcLib",
+            Text = "[INSTRUMENTAL]",
+            IsInstrumental = true
+        });
+        Assert.AreEqual("LrcLib", navigator.Current.Provider);
+
+        navigator.Add(Synced("KuGou", "[00:01.00]line"));
+        Assert.AreEqual("KuGou", navigator.Current.Provider);
+    }
+
+    [TestMethod]
+    public void PlainLyricsBeatInstrumentalAndSingleResultCannotMove()
+    {
+        var navigator = new LyricsSourceNavigator();
+        navigator.Add(new LyricsSourceResult
+        {
+            Provider = "LrcLib",
+            Text = "[INSTRUMENTAL]",
+            IsInstrumental = true
+        });
+        Assert.IsFalse(navigator.CanMove);
+
+        navigator.Add(Plain("lyrics.ovh", "verse"));
+        Assert.AreEqual("lyrics.ovh", navigator.Current.Provider);
+        Assert.IsTrue(navigator.CanMove);
     }
 
     private static LyricsSourceResult Synced(string provider, string text) => new()

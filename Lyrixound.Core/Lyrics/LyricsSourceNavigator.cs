@@ -9,6 +9,7 @@ public sealed class LyricsSourceResult
     public string Provider { get; init; }
     public string Text { get; init; }
     public bool IsSynced { get; init; }
+    public bool IsInstrumental { get; init; }
     public int LineCount { get; init; }
     public Uri Source { get; init; }
     public string MusixmatchCommonTrackId { get; init; }
@@ -85,18 +86,22 @@ public sealed class LyricsSourceNavigator
         return index >= 0 && Select(index);
     }
 
-    public string FormatLabel(string syncedWord, string plainWord)
+    public string FormatTooltip(string syncedWord, string plainWord, string instrumentalWord)
     {
         if (Current == null)
             return string.Empty;
 
-        var kind = Current.IsSynced ? syncedWord : plainWord;
-        return $"{Current.Provider} · {_index + 1}/{_results.Count} · {kind}";
+        var kind = Current.IsInstrumental ? instrumentalWord : Current.IsSynced ? syncedWord : plainWord;
+        return $"{Current.Provider} ({_index + 1}/{_results.Count}) · {kind}";
     }
 
     private int IndexOfAutomaticChoice()
     {
         var synced = _results.FindIndex(result => result.IsSynced);
-        return synced >= 0 ? synced : 0;
+        if (synced >= 0)
+            return synced;
+
+        var lyrics = _results.FindIndex(result => !result.IsInstrumental);
+        return lyrics >= 0 ? lyrics : 0;
     }
 }

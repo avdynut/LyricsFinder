@@ -18,4 +18,9 @@ public static class UiText
     public static string SwitchHint => IsRussian
         ? "Ctrl+← / Ctrl+→ — другой источник"
         : "Ctrl+Left / Ctrl+Right switches source";
+    public static string Instrumental => IsRussian ? "инструментал" : "instrumental";
+    public static string LyricsNotFound => IsRussian ? "Текст не найден" : "Lyrics not found";
+    public static string PlaySongHint => IsRussian
+        ? "Включите песню в Spotify, YouTube или другом плеере — текст появится здесь. Можно также найти его вручную."
+        : "Play a song in Spotify, YouTube, or another player, and its lyrics will appear here. You can also search manually.";
 }

@@ -986,22 +986,6 @@ namespace Lyrixound.Views
             }
         }
 
-        private void OnLyricsSourceButtonClick(object sender, RoutedEventArgs e)
-        {
-            LyricsSourcePopup.IsOpen = LyricsSourceButton.IsChecked == true;
-        }
-
-        private void OnLyricsSourceChoiceClick(object sender, RoutedEventArgs e)
-        {
-            LyricsSourcePopup.IsOpen = false;
-            LyricsSourceButton.IsChecked = false;
-        }
-
-        private void OnLyricsSourcePopupClosed(object sender, EventArgs e)
-        {
-            LyricsSourceButton.IsChecked = false;
-        }
-
         private void OnSearchPanelKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key != Key.Escape)
@@ -1095,8 +1079,7 @@ namespace Lyrixound.Views
                 return;
 
             var viewModel = DataContext as ViewModels.MainWindowViewModel;
-            var hasLyrics = viewModel?.Track.Lyrics?.Text?.Length > 0;
-            FirstLaunchHint.Visibility = hasLyrics == true ? Visibility.Collapsed : Visibility.Visible;
+            FirstLaunchHint.Visibility = viewModel?.ShowEmptyState == true ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void NotifyLyricsVisibleIfNeeded()
