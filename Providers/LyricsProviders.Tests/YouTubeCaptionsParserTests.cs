@@ -132,6 +132,26 @@ public class YouTubeCaptionsParserTests
     }
 
     [TestMethod]
+    public void TranscriptPanelStripsBracketAnnotationsAndKeepsTiming()
+    {
+        const string panel = """
+            {
+              "contents": [
+                { "transcriptSegmentViewModel": { "simpleText": "[Music]", "timestamp": "0:00" } },
+                { "transcriptSegmentViewModel": { "simpleText": "[музыка] Despacito [Applause]", "timestamp": "0:27" } },
+                { "transcriptSegmentViewModel": { "simpleText": "♪ ♫", "timestamp": "0:30" } },
+                { "transcriptSegmentViewModel": { "simpleText": "Quiero respirar tu cuello despacito", "timestamp": "0:31" } }
+              ]
+            }
+            """;
+
+        var lrc = YouTubeCaptionsAPI.TranscriptPanelToLrc(panel);
+        Assert.AreEqual(
+            "[00:27.00]Despacito" + Environment.NewLine + "[00:31.00]Quiero respirar tu cuello despacito",
+            lrc);
+    }
+
+    [TestMethod]
     public void BuildsTranscriptPanelParamsForVideoId()
     {
         Assert.AreEqual("qgkPCgtrSlFQN2tpdzVGaxgB", YouTubeCaptionsAPI.BuildTranscriptPanelParams("kJQP7kiw5Fk"));

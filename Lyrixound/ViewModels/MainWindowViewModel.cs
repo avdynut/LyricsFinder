@@ -149,16 +149,7 @@ namespace Lyrixound.ViewModels
             private set => SetProperty(ref _lyricsSourcesSearching, value);
         }
 
-        public string LyricsSourceToolTip
-        {
-            get
-            {
-                var tip = _lyricsSources.FormatTooltip("synced", "plain", "instrumental");
-                return string.IsNullOrEmpty(tip)
-                    ? "Ctrl+Left / Ctrl+Right switches source"
-                    : tip + ". Ctrl+Left / Ctrl+Right switches source";
-            }
-        }
+        public string LyricsSourceToolTip => _lyricsSources.FormatTooltip("synced", "plain", "instrumental");
 
         public bool HasLyricsSource => _lyricsSources.Current != null;
 
@@ -207,8 +198,6 @@ namespace Lyrixound.ViewModels
             Track.UseLineList && LyricsOverlayVisibility.ShowLyricsBody(Track.IsInstrumental, IsOverlayActive);
         public string PreviousLyricsSourceToolTip => "Previous lyrics source";
         public string NextLyricsSourceToolTip => "Next lyrics source";
-        public string ChooseLyricsSourceToolTip => "Choose lyrics source. Ctrl+Left / Ctrl+Right switches source";
-        public string LyricsSourcesSearchingText => "Looking up other sources";
 
         public LyricsSettingsViewModel LyricsSettings { get; }
 
@@ -578,7 +567,6 @@ namespace Lyrixound.ViewModels
             (OpenLyricsCommand as DelegateCommand)?.RaiseCanExecuteChanged();
             RaisePropertyChanged(nameof(PreviousLyricsSourceToolTip));
             RaisePropertyChanged(nameof(NextLyricsSourceToolTip));
-            RaisePropertyChanged(nameof(ChooseLyricsSourceToolTip));
             (PreviousLyricsSourceCommand as DelegateCommand)?.RaiseCanExecuteChanged();
             (NextLyricsSourceCommand as DelegateCommand)?.RaiseCanExecuteChanged();
         }

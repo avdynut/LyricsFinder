@@ -373,10 +373,10 @@ internal static class YouTubeCaptionsAPI
                 {
                     var text = segment.TryGetProperty("simpleText", out var textProp) ? textProp.GetString() : null;
                     var stamp = segment.TryGetProperty("timestamp", out var stampProp) ? stampProp.GetString() : null;
-                    if (!string.IsNullOrWhiteSpace(text) && TryParseTimestamp(stamp, out var time))
+                    if (TryParseTimestamp(stamp, out var time))
                     {
-                        var cleaned = text.Replace('\n', ' ').Trim();
-                        if (!string.IsNullOrWhiteSpace(cleaned) && cleaned != "♪ ♪")
+                        var cleaned = LyricTextConverter.CleanYouTubeCaptionLine(text);
+                        if (cleaned != null)
                             lines.Add(LrcParser.FormatLine(time, cleaned));
                     }
                 }
