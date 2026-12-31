@@ -19,6 +19,12 @@ internal static partial class LyricTextConverter
     [GeneratedRegex(@"\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]", RegexOptions.CultureInvariant)]
     private static partial Regex LineTimestampRegex();
 
+    [GeneratedRegex(@"\[[^\]]*\]", RegexOptions.CultureInvariant)]
+    private static partial Regex CaptionAnnotationRegex();
+
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex CaptionWhitespaceRegex();
+
     public static string ToLineLrc(string text)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -103,8 +109,8 @@ internal static partial class LyricTextConverter
                     text.Append(utf8.GetString());
             }
 
-            var line = WebUtility.HtmlDecode(text.ToString()).Replace('\n', ' ').Trim();
-            if (string.IsNullOrWhiteSpace(line) || IsCaptionNoise(line))
+            var line = CleanYouTubeCaptionLine(WebUtility.HtmlDecode(text.ToString()));
+            if (line == null)
                 continue;
 
             lines.Add(LrcParser.FormatLine(TimeSpan.FromMilliseconds(startMs), line));
@@ -160,13 +166,17 @@ internal static partial class LyricTextConverter
         return false;
     }
 
-    private static bool IsCaptionNoise(string line)
+    internal static string CleanYouTubeCaptionLine(string line)
     {
-        var trimmed = line.Trim();
-        return trimmed.Equals("[Music]", StringComparison.OrdinalIgnoreCase)
-               || trimmed.Equals("[Applause]", StringComparison.OrdinalIgnoreCase)
-               || trimmed.Equals("[Laughter]", StringComparison.OrdinalIgnoreCase)
-               || trimmed.Equals("♪", StringComparison.Ordinal)
-               || trimmed.Equals("♫", StringComparison.Ordinal);
+        if (string.IsNullOrWhiteSpace(line))
+            return null;
+
+        var cleaned = CaptionAnnotationRegex().Replace(line.Replace('\n', ' '), " ");
+        cleaned = CaptionWhitespaceRegex().Replace(cleaned, " ").Trim();
+        if (cleaned.Length == 0)
+            return null;
+
+        var withoutMusic = cleaned.Replace("♪", string.Empty).Replace("♫", string.Empty).Trim();
+        return withoutMusic.Length == 0 ? null : cleaned;
     }
 }

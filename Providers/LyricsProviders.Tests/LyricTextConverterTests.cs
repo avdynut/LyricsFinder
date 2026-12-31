@@ -1,5 +1,6 @@
 using LyricsProviders;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
 
 namespace LyricsProviders.Tests;
 
@@ -46,5 +47,32 @@ public class LyricTextConverterTests
 
         var lrc = LyricTextConverter.CaptionJsonToLrc(json);
         Assert.AreEqual("[00:01.20]Hello world", lrc);
+    }
+
+    [TestMethod]
+    public void CaptionJsonToLrcStripsBracketAnnotationsAndKeepsTiming()
+    {
+        const string json = """
+            {
+              "events": [
+                { "tStartMs": 0, "segs": [ { "utf8": "[Music]" } ] },
+                { "tStartMs": 1500, "segs": [ { "utf8": "[музыка] Hello [Applause] world [Laughter]" } ] },
+                { "tStartMs": 3000, "segs": [ { "utf8": "[Музыка] [Instrumental]" } ] },
+                { "tStartMs": 4200, "segs": [ { "utf8": "♪ ♫" } ] },
+                { "tStartMs": 5000, "segs": [ { "utf8": "Stay with me" } ] }
+              ]
+            }
+            """;
+
+        var lrc = LyricTextConverter.CaptionJsonToLrc(json);
+        Assert.AreEqual("[00:01.50]Hello world" + Environment.NewLine + "[00:05.00]Stay with me", lrc);
+    }
+
+    [TestMethod]
+    public void CleanYouTubeCaptionLineLeavesPlainBracketsOutOfOtherText()
+    {
+        Assert.AreEqual("Hello world", LyricTextConverter.CleanYouTubeCaptionLine("  [Music]  Hello   [Applause] world  "));
+        Assert.IsNull(LyricTextConverter.CleanYouTubeCaptionLine("[музыка]"));
+        Assert.IsNull(LyricTextConverter.CleanYouTubeCaptionLine("♪ [Music] ♫"));
     }
 }
