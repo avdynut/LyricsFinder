@@ -17,10 +17,10 @@ public static class LicensePurchaseVerifier
         Func<Task<bool>> refreshSucceeded,
         Func<bool> isPro,
         bool alreadyOwned,
-        int attempts = 3,
+        int attempts = 6,
         Func<int, Task> delayAsync = null)
     {
-        delayAsync ??= attempt => Task.Delay(TimeSpan.FromMilliseconds(400 * attempt));
+        delayAsync ??= attempt => Task.Delay(TimeSpan.FromMilliseconds(700 * attempt));
 
         var sawSuccessfulRefresh = false;
         for (var attempt = 1; attempt <= attempts; attempt++)

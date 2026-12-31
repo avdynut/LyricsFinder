@@ -60,6 +60,13 @@ public class StoreLicenseService : LicenseServiceBase
             if (!isPro)
             {
                 LogAddOnLicenses(license);
+                if (IsPro && license.AddOnLicenses.Count == 0 && IsWithinEmptyLicenseGrace())
+                {
+                    _logger.Warn("Store returned no add-on licenses; keeping cached Pro during the grace period");
+                    TouchLicenseCheck();
+                    LastRefreshSucceeded = true;
+                    return;
+                }
             }
 
             SetIsPro(isPro);
@@ -208,6 +215,24 @@ public class StoreLicenseService : LicenseServiceBase
                 pair.Value?.SkuStoreId,
                 pair.Value?.InAppOfferToken,
                 pair.Value?.IsActive);
+        }
+    }
+
+    private bool IsWithinEmptyLicenseGrace()
+    {
+        var checkedAt = SettingsLicenseCheckedAt();
+        return checkedAt == null || DateTime.UtcNow - checkedAt.Value < TimeSpan.FromDays(14);
+    }
+
+    private DateTime? SettingsLicenseCheckedAt()
+    {
+        try
+        {
+            return GetLicenseCheckedAt();
+        }
+        catch
+        {
+            return null;
         }
     }
 

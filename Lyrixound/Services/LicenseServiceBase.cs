@@ -58,6 +58,8 @@ public abstract class LicenseServiceBase : ILicenseService
         _settings.Save();
     }
 
+    protected DateTime? GetLicenseCheckedAt() => _settings.LicenseCheckedAt;
+
     protected void MarkRefreshFailed()
     {
         LastRefreshSucceeded = false;

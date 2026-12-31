@@ -276,7 +276,7 @@ namespace Lyrixound.ViewModels
             try
             {
                 var result = await _licenseService.RestoreAsync(PaywallSources.Restore);
-                RestoreStatusMessage = result == LicenseResult.Failed
+                RestoreStatusMessage = result is LicenseResult.Failed or LicenseResult.StoreUnavailable
                     ? LicenseMessages.RestoreFailed
                     : LicenseMessages.For(result);
                 RaiseProStatusChanged();
