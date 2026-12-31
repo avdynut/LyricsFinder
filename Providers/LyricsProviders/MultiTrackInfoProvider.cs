@@ -73,14 +73,32 @@ namespace LyricsProviders
             Func<ITrackInfoProvider, Track, Task> onProviderResult,
             CancellationToken cancellationToken)
         {
+            _logger.Debug($"Lyrics search chain start: player '{trackInfo?.PlayerId}', video '{trackInfo?.YouTubeVideoId}', {trackInfo}");
             foreach (var provider in _lyricsProviders().ToList())
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                _logger.Debug($"Provider {provider.DisplayName} attempted");
                 var track = await provider.FindTrackAsync(trackInfo);
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (track.Lyrics is NoneLyric { IsProviderFailure: true } failed)
-                    _logger.Debug($"Provider {provider.DisplayName} failed: {failed.Error}");
+                if (track.Lyrics is NoneLyric none)
+                {
+                    var reason = string.IsNullOrWhiteSpace(none.Error) ? "no lyrics" : none.Error;
+                    var skipped = reason.IndexOf("only used", StringComparison.OrdinalIgnoreCase) >= 0;
+                    _logger.Debug($"Provider {provider.DisplayName} {(skipped ? "skipped" : "not found")}: {reason}");
+                }
+                else if (track.Lyrics is SyncedLyric)
+                {
+                    _logger.Debug($"Provider {provider.DisplayName} found synced lyrics");
+                }
+                else if (track.Lyrics != null)
+                {
+                    _logger.Debug($"Provider {provider.DisplayName} found plain lyrics");
+                }
+                else
+                {
+                    _logger.Debug($"Provider {provider.DisplayName} not found: empty result");
+                }
 
                 if (onProviderResult != null)
                     await onProviderResult(provider, track);

@@ -310,6 +310,7 @@ namespace Lyrixound.ViewModels
 
                 HasPlayingTrack = true;
                 var duration = DurationForLyricsSearch(trackInfo);
+                _logger.Debug($"Lyrics lookup player '{trackInfo.PlayerId}', youtube '{trackInfo.YouTubeVideoId}', duration {duration}, {trackInfo.Artist} - {trackInfo.Title}");
                 ApplyCleanedTrackInfo(trackInfo.Artist, trackInfo.Title);
                 trackInfo = new TrackInfo
                 {
@@ -719,7 +720,7 @@ namespace Lyrixound.ViewModels
             HoldRecognize();
             try
             {
-                _logger.Debug($"Track changed {_musicWatcher.PlayerId} - {_musicWatcher.PlayerState}");
+                _logger.Debug($"Track changed {_musicWatcher.PlayerId} - {_musicWatcher.PlayerState}: {track?.Artist} - {track?.Title}, duration {track?.Duration}, youtube {track?.YouTubeVideoId}");
 
                 TrackSession++;
                 CancelLyricsSearch();

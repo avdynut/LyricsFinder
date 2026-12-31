@@ -20,23 +20,30 @@ public class LimusicTrackInfoProvider : ITrackInfoProvider
         var track = new Track(trackInfo);
         try
         {
+            _logger.Debug($"Limusic checking player '{trackInfo?.PlayerId}', video id '{trackInfo?.YouTubeVideoId}', {trackInfo?.Artist} - {trackInfo?.Title}");
             if (!YouTubePlayback.IsPossibleYouTubeSource(trackInfo))
             {
+                _logger.Debug("Limusic skipped: player is not YouTube or a browser");
                 track.Lyrics = new NoneLyric("Limusic is only used for YouTube tracks");
                 return track;
             }
 
             var videoId = trackInfo.YouTubeVideoId;
             if (string.IsNullOrWhiteSpace(videoId))
+            {
+                _logger.Debug("Limusic has no video id, searching by title and channel");
                 videoId = await YouTubeCaptions.YouTubeCaptionsAPI.SearchVideoIdAsync(trackInfo);
+            }
 
             if (string.IsNullOrWhiteSpace(videoId))
             {
+                _logger.Debug("Limusic not found: no video id");
                 track.Lyrics = new NoneLyric("No YouTube video id");
                 return track;
             }
 
             var json = await LimusicAPI.GetLyricsJsonAsync(videoId);
+            _logger.Debug($"Limusic response for {videoId} length {json?.Length ?? 0}");
             var lrc = TryConvertToLrc(json, videoId);
             if (string.Equals(lrc, InstrumentalLyric.Marker, StringComparison.Ordinal))
             {
@@ -46,10 +53,12 @@ public class LimusicTrackInfoProvider : ITrackInfoProvider
 
             if (string.IsNullOrWhiteSpace(lrc))
             {
+                _logger.Debug($"Limusic not found for {videoId}");
                 track.Lyrics = new NoneLyric("No lyrics found");
                 return track;
             }
 
+            _logger.Debug($"Limusic found lyrics for {videoId}");
             track.Lyrics = new SyncedLyric(lrc, SyncedLyricType.Lrc);
         }
         catch (Exception ex)
