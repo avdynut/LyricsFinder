@@ -70,7 +70,14 @@ public partial class PaywallWindow : Window
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        await _viewModel.OnOpenedAsync(Source, PresetName, GetOwnerWindowHandle);
+        try
+        {
+            await _viewModel.OnOpenedAsync(Source, PresetName, GetOwnerWindowHandle);
+        }
+        catch (Exception)
+        {
+            // Keep the paywall usable if opening fails.
+        }
     }
 
     private void OnClosing(object sender, CancelEventArgs e)
