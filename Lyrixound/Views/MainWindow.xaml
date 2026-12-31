@@ -672,7 +672,7 @@
                         </TextBox.Effect>
                     </TextBox>
 
-                    <TextBlock Name="FirstLaunchHint"
+                    <TextBlock Name="EmptyStateHint"
                                Margin="24"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
@@ -683,6 +683,28 @@
                                TextAlignment="Center"
                                TextWrapping="Wrap"
                                Visibility="{Binding ShowEmptyState, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+
+                    <TextBlock Name="InstrumentalHint"
+                               Margin="24"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               FontSize="16"
+                               Foreground="{DynamicResource MaterialDesignBodyLight}"
+                               IsHitTestVisible="False"
+                               Text="{Binding InstrumentalStatusText}"
+                               TextAlignment="Center"
+                               Visibility="{Binding ShowInstrumentalStatus, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+
+                    <TextBlock Margin="12,0,12,8"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Bottom"
+                               FontSize="11"
+                               Opacity="0.85"
+                               Visibility="{Binding ShowLrcRedCredit, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Hyperlink Command="{Binding OpenLyricsCommand}">
+                            <Run Text="Lyrics from lrc.red"/>
+                        </Hyperlink>
+                    </TextBlock>
 
                     <Border Name="TimeOffsetBar"
                             Padding="4,2"
