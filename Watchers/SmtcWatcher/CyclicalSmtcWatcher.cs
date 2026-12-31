@@ -113,6 +113,7 @@ namespace SmtcWatcher
                 else
                 {
                     Track = next;
+                    RaiseTrackProgress();
                 }
                 //_logger.Debug($"Artist: {mp.Artist}, Title: {mp.Title}, Album: {mp.AlbumTitle}, Genres: {string.Join(";", mp.Genres)}, Type: {mp.PlaybackType}, Thumbnail: {mp.Thumbnail}");
             }
@@ -131,13 +132,12 @@ namespace SmtcWatcher
         {
             if (_currentSession?.GetTimelineProperties() is GlobalSystemMediaTransportControlsSessionTimelineProperties timeline)
             {
-                LastUpdatedTime = timeline.LastUpdatedTime;
                 if (Track != null && TryGetTrackDuration(timeline) is { } duration)
                 {
                     Track.Duration = duration;
                 }
 
-                TrackProgress = timeline.Position;
+                UpdateTimeline(timeline.Position, timeline.LastUpdatedTime);
                 //_logger.Debug($"Position: {timeline.Position}, StartTime: {timeline.StartTime}, EndTime: {timeline.EndTime}, LastUpdatedTime: {timeline.LastUpdatedTime}");
             }
         }

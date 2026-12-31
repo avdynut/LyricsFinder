@@ -16,7 +16,7 @@ namespace SmtcWatcher
         /// <summary>
         /// The UTC time at which the timeline properties were last updated.
         /// </summary>
-        protected DateTimeOffset LastUpdatedTime;
+        public DateTimeOffset LastUpdatedTime { get; protected set; }
 
         /// <summary>
         /// Current player ID.
@@ -72,14 +72,22 @@ namespace SmtcWatcher
         public TimeSpan TrackProgress
         {
             get => _trackProgress;
-            protected set
-            {
-                if (value != _trackProgress)
-                {
-                    _trackProgress = value;
-                    TrackProgressChanged?.Invoke(_trackProgress, LastUpdatedTime);
-                }
-            }
+            protected set => UpdateTimeline(value, LastUpdatedTime);
+        }
+
+        protected void UpdateTimeline(TimeSpan position, DateTimeOffset lastUpdatedTime)
+        {
+            var positionChanged = position != _trackProgress;
+            var timeChanged = lastUpdatedTime != LastUpdatedTime;
+            LastUpdatedTime = lastUpdatedTime;
+            _trackProgress = position;
+            if (positionChanged || timeChanged)
+                TrackProgressChanged?.Invoke(_trackProgress, LastUpdatedTime);
+        }
+
+        protected void RaiseTrackProgress()
+        {
+            TrackProgressChanged?.Invoke(_trackProgress, LastUpdatedTime);
         }
 
         /// <summary>

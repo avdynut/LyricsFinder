@@ -33,8 +33,8 @@ namespace Lyrixound.ViewModels
         private readonly AudioRecognitionService _audioRecognitionService;
         private readonly GaMeasurementClient _analytics;
         private readonly HashSet<string> _reportedProviderFailures = new();
-        private TimeSpan _lastKnownPosition;
-        private DateTimeOffset _lastPositionUpdateTime;
+        private readonly PlaybackPositionInterpolator _positionInterpolator = new();
+        private PlayerState _lastPlayerState;
         private int _thumbnailGeneration;
         private int _thumbnailHash;
         private DateTime _thumbnailRefreshUntilUtc;
@@ -222,6 +222,7 @@ namespace Lyrixound.ViewModels
             _progressTimer.Tick += OnProgressTimerTick;
             _musicWatcher.PlayerStateChanged += OnPlayerStateChanged;
             ApplyPlayerState(_musicWatcher.PlayerState);
+            SeedPlaybackPosition();
 
             if (_musicWatcher.Track != null && TrackMetadata.IsSearchable(_musicWatcher.Track.Title))
             {
@@ -711,6 +712,7 @@ namespace Lyrixound.ViewModels
                 TrackSession++;
                 CancelLyricsSearch();
                 PlayerName = _musicWatcher.PlayerId;
+                SeedPlaybackPosition();
 
                 if (!TrackMetadata.IsSearchable(track?.Title))
                 {
@@ -775,12 +777,21 @@ namespace Lyrixound.ViewModels
 
         private void OnTrackProgressChanged(TimeSpan progress, DateTimeOffset lastUpdatedTime)
         {
-            RunOnUi(() =>
-            {
-                _lastKnownPosition = progress;
-                _lastPositionUpdateTime = lastUpdatedTime;
-                Track.CurrentPosition = progress;
-            });
+            RunOnUi(() => ApplyPlaybackPosition(progress, lastUpdatedTime));
+        }
+
+        private void SeedPlaybackPosition()
+        {
+            ApplyPlaybackPosition(_musicWatcher.TrackProgress, _musicWatcher.LastUpdatedTime);
+        }
+
+        private void ApplyPlaybackPosition(TimeSpan progress, DateTimeOffset lastUpdatedTime)
+        {
+            _positionInterpolator.Seed(progress, lastUpdatedTime, DateTimeOffset.UtcNow);
+            Track.CurrentPosition = _positionInterpolator.Interpolate(
+                DateTimeOffset.UtcNow,
+                _musicWatcher.Track?.Duration,
+                _musicWatcher.PlayerState == PlayerState.Playing);
         }
 
         private void OnPlayerStateChanged(object sender, PlayerState state)
@@ -797,22 +808,29 @@ namespace Lyrixound.ViewModels
 
         private void ApplyPlayerState(PlayerState state)
         {
+            var resumed = state == PlayerState.Playing && _lastPlayerState != PlayerState.Playing;
+            _lastPlayerState = state;
             PlayerState = state;
             if (state == PlayerState.Playing)
+            {
+                if (resumed)
+                    _positionInterpolator.Reanchor(DateTimeOffset.UtcNow);
                 _progressTimer.Start();
+            }
             else
+            {
                 _progressTimer.Stop();
+            }
         }
 
         private void OnProgressTimerTick(object sender, EventArgs e)
         {
-            // Interpolate position when playing
             if (_musicWatcher.PlayerState == PlayerState.Playing && Track.HasSyncedLyrics)
             {
-                var elapsed = DateTime.UtcNow - _lastPositionUpdateTime;
-                var interpolatedPosition = _lastKnownPosition + elapsed;
-                Track.CurrentPosition = interpolatedPosition;
-                //_logger.Info($"Track progress: {interpolatedPosition}");
+                Track.CurrentPosition = _positionInterpolator.Interpolate(
+                    DateTimeOffset.UtcNow,
+                    _musicWatcher.Track?.Duration,
+                    playing: true);
             }
         }
 
