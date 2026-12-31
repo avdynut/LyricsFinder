@@ -681,12 +681,33 @@ namespace Lyrixound.ViewModels
                 return false;
 
             _previewTranslationMode = mode == TranslationDisplayMode.Off ? TranslationDisplayMode.Always : mode;
-            _settings.TranslationPreviewSongsUsed = _preview.TranslationPreviewSongsUsed;
-            _settings.Save();
             _licenseAnalytics.ProPreviewStarted("translation");
             RaiseTranslationProperties();
             RaisePreviewProperties();
             return true;
+        }
+
+        public void NotifyTranslationPreviewDisplayed()
+        {
+            if (_licenseService.IsPro || !IsTranslationPreviewActive)
+                return;
+
+            if (!_preview.ConfirmTranslationPreviewDisplayed())
+                return;
+
+            _settings.TranslationPreviewSongsUsed = _preview.TranslationPreviewSongsUsed;
+            _settings.Save();
+        }
+
+        public void NotifyTranslationPreviewFailed()
+        {
+            if (_licenseService.IsPro || !IsTranslationPreviewActive)
+                return;
+
+            if (_preview.TranslationPreviewCounted)
+                return;
+
+            EndTranslationPreview("failed");
         }
 
         private void UnlockFromPreview()

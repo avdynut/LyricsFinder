@@ -23,6 +23,8 @@ public class ProPreviewPolicyTests
         var policy = new ProPreviewPolicy { FirstLyricsShown = true };
 
         Assert.IsTrue(policy.TryStartTranslationPreview("song-a"));
+        Assert.AreEqual(0, policy.TranslationPreviewSongsUsed);
+        Assert.IsTrue(policy.ConfirmTranslationPreviewDisplayed());
         Assert.AreEqual(1, policy.TranslationPreviewSongsUsed);
         Assert.IsTrue(policy.CanStartTranslationPreview("song-a"));
         Assert.IsFalse(policy.CanStartTranslationPreview("song-b"));
@@ -30,10 +32,28 @@ public class ProPreviewPolicyTests
     }
 
     [TestMethod]
+    public void TranslationPreview_IsNotConsumedUntilLinesDisplay()
+    {
+        var policy = new ProPreviewPolicy { FirstLyricsShown = true };
+
+        Assert.IsTrue(policy.TryStartTranslationPreview("song-a"));
+        Assert.AreEqual(0, policy.TranslationPreviewSongsUsed);
+        Assert.IsTrue(policy.EndTranslationPreview());
+        Assert.AreEqual(0, policy.TranslationPreviewSongsUsed);
+        Assert.IsTrue(policy.CanStartTranslationPreview("song-b"));
+        Assert.IsTrue(policy.TryStartTranslationPreview("song-b"));
+        Assert.IsTrue(policy.ConfirmTranslationPreviewDisplayed());
+        Assert.AreEqual(1, policy.TranslationPreviewSongsUsed);
+        Assert.IsFalse(policy.ConfirmTranslationPreviewDisplayed());
+        Assert.AreEqual(1, policy.TranslationPreviewSongsUsed);
+    }
+
+    [TestMethod]
     public void TranslationPreview_EndsWhenTheSongChanges()
     {
         var policy = new ProPreviewPolicy { FirstLyricsShown = true };
         policy.TryStartTranslationPreview("song-a");
+        policy.ConfirmTranslationPreviewDisplayed();
 
         Assert.IsFalse(policy.EndTranslationPreviewIfSongChanged("song-a"));
         Assert.IsTrue(policy.EndTranslationPreviewIfSongChanged("song-b"));
@@ -45,6 +65,7 @@ public class ProPreviewPolicyTests
     {
         var policy = new ProPreviewPolicy { FirstLyricsShown = true };
         policy.TryStartTranslationPreview("song-a");
+        policy.ConfirmTranslationPreviewDisplayed();
 
         Assert.IsTrue(policy.EndTranslationPreview());
         Assert.IsNull(policy.ActiveTranslationSongKey);

@@ -213,8 +213,18 @@ namespace Lyrixound.ViewModels
                         return;
 
                     var count = Math.Min(LyricLines.Count, translated?.Count ?? 0);
+                    var displayed = false;
                     for (var i = 0; i < count; i++)
+                    {
                         LyricLines[i].Translation = translated[i];
+                        if (!string.IsNullOrWhiteSpace(translated[i]))
+                            displayed = true;
+                    }
+
+                    if (displayed)
+                        _lyricsSettings.NotifyTranslationPreviewDisplayed();
+                    else
+                        _lyricsSettings.NotifyTranslationPreviewFailed();
                 });
             }
             catch (OperationCanceledException)
@@ -223,6 +233,15 @@ namespace Lyrixound.ViewModels
             catch (Exception ex)
             {
                 _logger.Debug(ex, "Could not load lyric translations");
+                var dispatcher = Application.Current?.Dispatcher;
+                if (dispatcher == null)
+                    return;
+
+                await dispatcher.InvokeAsync(() =>
+                {
+                    if (!cancellationToken.IsCancellationRequested)
+                        _lyricsSettings.NotifyTranslationPreviewFailed();
+                });
             }
         }
 
