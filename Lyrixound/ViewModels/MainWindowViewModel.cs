@@ -3,7 +3,6 @@ using LyricsFinder.Core.LyricTypes;
 using LyricsProviders;
 using LyricsProviders.DirectoriesProvider;
 using Lyrixound.Core.Lyrics;
-using Lyrixound.Core.Localization;
 using Lyrixound.Services;
 using NLog;
 using Prism.Commands;
@@ -154,8 +153,10 @@ namespace Lyrixound.ViewModels
         {
             get
             {
-                var tip = _lyricsSources.FormatTooltip(UiText.Synced, UiText.Plain, UiText.Instrumental);
-                return string.IsNullOrEmpty(tip) ? UiText.SwitchHint : tip + ". " + UiText.SwitchHint;
+                var tip = _lyricsSources.FormatTooltip("synced", "plain", "instrumental");
+                return string.IsNullOrEmpty(tip)
+                    ? "Ctrl+Left / Ctrl+Right switches source"
+                    : tip + ". Ctrl+Left / Ctrl+Right switches source";
             }
         }
 
@@ -178,18 +179,18 @@ namespace Lyrixound.ViewModels
             {
                 return LyricsEmptyStateResolver.Resolve(HasPlayingTrack, SearchInProgress || RecognizeInProgress, Track.Lyrics?.Text?.Length > 0) switch
                 {
-                    LyricsEmptyState.PlaySong => UiText.PlaySongHint,
-                    LyricsEmptyState.NotFound => UiText.LyricsNotFound,
+                    LyricsEmptyState.PlaySong => "Play a song in Spotify, YouTube, or another player, and its lyrics will appear here. You can also search manually.",
+                    LyricsEmptyState.NotFound => "Lyrics not found",
                     _ => string.Empty
                 };
             }
         }
 
         public bool ShowEmptyState => !string.IsNullOrEmpty(EmptyStateText);
-        public string PreviousLyricsSourceToolTip => UiText.PreviousLyricsSource;
-        public string NextLyricsSourceToolTip => UiText.NextLyricsSource;
-        public string ChooseLyricsSourceToolTip => UiText.ChooseLyricsSource + ". " + UiText.SwitchHint;
-        public string LyricsSourcesSearchingText => UiText.SearchingOtherSources;
+        public string PreviousLyricsSourceToolTip => "Previous lyrics source";
+        public string NextLyricsSourceToolTip => "Next lyrics source";
+        public string ChooseLyricsSourceToolTip => "Choose lyrics source. Ctrl+Left / Ctrl+Right switches source";
+        public string LyricsSourcesSearchingText => "Looking up other sources";
 
         public LyricsSettingsViewModel LyricsSettings { get; }
 
@@ -544,10 +545,10 @@ namespace Lyrixound.ViewModels
             for (var i = 0; i < _lyricsSources.Count; i++)
             {
                 var result = _lyricsSources.Results[i];
-                var kind = result.IsSynced ? UiText.Synced : UiText.Plain;
+                var kind = result.IsSynced ? "synced" : "plain";
                 LyricsSourceChoices.Add(new LyricsSourceChoice(
                     i,
-                    $"{result.Provider} · {kind} · {result.LineCount} {UiText.Lines}",
+                    $"{result.Provider} · {kind} · {result.LineCount} lines",
                     i == _lyricsSources.Index));
             }
 
